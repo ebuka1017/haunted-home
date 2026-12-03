@@ -1,0 +1,28 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Base reset shared by dashboard and (eventually) the transparent overlay window. */
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+body {
+  background: #0a0a0a;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* The overlay window uses a fully transparent root (Task 6). Kept here so the same
+   stylesheet applies, but the overlay component will also force background: transparent. */
+.overlay-root,
+.overlay-root html,
+.overlay-root body,
+.overlay-root #root {
+  background: transparent !important;
+}
