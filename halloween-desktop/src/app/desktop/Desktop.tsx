@@ -55,6 +55,19 @@ export default function Desktop() {
         </div>
       )}
 
+      {status && !status.overlayActive && status.suspendReason && (
+        <div className="mb-4">
+          <Notice tone="warn">
+            <div className="flex items-center justify-between gap-4">
+              <span>{status.suspendReason}</span>
+              <Button variant="ghost" onClick={() => void run(() => api.restartOverlay(), "Overlay restarted.")}>
+                <RotateCcw className="h-4 w-4" /> Restart overlay
+              </Button>
+            </div>
+          </Notice>
+        </div>
+      )}
+
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Overlay">
           <Toggle label="Show the overlay" hint="Creatures and effects on your desktop" checked={settings.overlayEnabled} onChange={(v) => void patch({ overlayEnabled: v })} />
@@ -74,9 +87,12 @@ export default function Desktop() {
               ]}
             />
           </div>
-          <div className="mt-4">
-            <Button variant="ghost" onClick={() => void run(() => api.triggerScare(), "Boo! 👻")} disabled={!status?.overlayActive}>
+          <div className="mt-4 flex gap-2">
+            <Button variant="ghost" onClick={() => void run(() => api.triggerScare(), "Boo! 👻")}>
               <Sparkles className="h-4 w-4" /> Scare me now
+            </Button>
+            <Button variant="ghost" onClick={() => void run(() => api.restartOverlay(), "Overlay restarted.")}>
+              <RotateCcw className="h-4 w-4" /> Restart overlay
             </Button>
           </div>
         </Card>

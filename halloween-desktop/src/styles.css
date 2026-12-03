@@ -2,7 +2,10 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Base reset shared by dashboard and (eventually) the transparent overlay window. */
+:root {
+  color-scheme: dark;
+}
+
 html,
 body,
 #root {
@@ -14,12 +17,76 @@ body,
 }
 
 body {
-  background: #0a0a0a;
+  background: #0c0a10;
+  color: #f5f5f4;
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
-/* The overlay window uses a fully transparent root (Task 6). Kept here so the same
-   stylesheet applies, but the overlay component will also force background: transparent. */
+::selection {
+  background: rgba(234, 88, 12, 0.35);
+}
+
+/* Visible keyboard focus everywhere (accessibility: focus-states, 3:1 state contrast). */
+:focus-visible {
+  outline: 2px solid #fb923c;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* A faint haunted glow behind the app shell — static, so it respects reduced motion. */
+.app-bg {
+  background:
+    radial-gradient(1100px 520px at 82% -8%, rgba(234, 88, 12, 0.1), transparent 60%),
+    radial-gradient(900px 500px at 8% 108%, rgba(168, 85, 247, 0.08), transparent 55%),
+    #0c0a10;
+}
+
+/* Tidy scrollbars on the dark surfaces. */
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-thumb {
+  background: #2a2433;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: #3a3344;
+  background-clip: padding-box;
+}
+
+/* Range sliders styled to the Halloween palette instead of the browser default. */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 999px;
+  background: #2a2433;
+  cursor: pointer;
+}
+input[type="range"]:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ea580c;
+  border: 2px solid #1f1a28;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4);
+}
+input[type="range"]::-webkit-slider-thumb:hover {
+  background: #fb923c;
+}
+
+/* The overlay window uses a fully transparent root. */
 .overlay-root,
 .overlay-root html,
 .overlay-root body,

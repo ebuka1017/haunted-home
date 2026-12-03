@@ -88,11 +88,9 @@ export default function Consent() {
   const total = screens.length + 1;
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-hex p-6">
-      <div className="flex min-h-[26rem] w-full max-w-xl flex-col rounded-2xl border border-neutral-800 bg-neutral-900 p-8">
-        <div className="mb-6 text-xs font-semibold uppercase tracking-widest text-pumpkin">
-          <span className="text-neutral-300">Halloween</span> Desktop
-        </div>
+    <div className="app-bg flex min-h-screen items-center justify-center p-6">
+      <div className="flex min-h-[28rem] w-full max-w-xl flex-col rounded-2xl border border-line bg-panel p-8 shadow-panel">
+        <div className="mb-6 text-xs font-semibold uppercase tracking-widest text-ember">Halloween Desktop</div>
 
         <div className="flex-1">
           {!isLast ? (
@@ -102,7 +100,7 @@ export default function Consent() {
           ) : (
             <Screen art="candy-corn" title="Ready when you are">
               <p>Turn on the overlay and the global shortcut. You can withdraw this at any time in Settings — it removes the overlay and unregisters the shortcut.</p>
-              <label className="mt-5 flex items-start gap-3 rounded-lg border border-neutral-700 bg-neutral-950/60 p-3 text-sm text-neutral-200">
+              <label className="mt-5 flex items-start gap-3 rounded-lg border border-line bg-panel2/50 p-3 text-sm text-neutral-200">
                 <input type="checkbox" className="mt-0.5 h-4 w-4 accent-orange-500" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
                 I understand what the app does and want to start.
               </label>
@@ -113,7 +111,7 @@ export default function Consent() {
         {/* Progress dots */}
         <div className="mt-6 flex items-center justify-center gap-1.5">
           {Array.from({ length: total }).map((_, i) => (
-            <span key={i} className={`h-1.5 rounded-full transition-all ${i === step ? "w-6 bg-pumpkin" : "w-1.5 bg-neutral-700"}`} />
+            <span key={i} className={`h-1.5 rounded-full transition-all ${i === step ? "w-6 bg-pumpkin" : "w-1.5 bg-panel2"}`} />
           ))}
         </div>
 

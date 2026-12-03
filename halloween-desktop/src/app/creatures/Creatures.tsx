@@ -108,7 +108,7 @@ export default function Creatures() {
                         />
                       </div>
                       <div className="mt-2">
-                        <Button variant="ghost" onClick={() => void summon(def.id)} disabled={!status?.overlayActive}>
+                        <Button variant="ghost" onClick={() => void summon(def.id)}>
                           <Sparkles className="h-3.5 w-3.5" /> Summon now
                         </Button>
                       </div>

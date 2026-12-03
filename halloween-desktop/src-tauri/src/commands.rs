@@ -145,6 +145,23 @@ pub fn set_paused(app: AppHandle, rt: Rt, paused: bool) -> Settings {
     s
 }
 
+/// Dashboard "Start" button: make sure the overlay is on and running, then hide the
+/// dashboard to the tray so the haunting continues in the background.
+#[tauri::command]
+pub fn start_haunting(app: AppHandle, rt: Rt) -> Result<(), String> {
+    let mut s = rt.lock().settings.clone();
+    s.paused = false;
+    s.overlay_enabled = true;
+    rt.db.save_settings(&s).map_err(|e| e.to_string())?;
+    rt.replace_settings(s.clone());
+    overlay::sync_in_background(&app);
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.hide();
+    }
+    announce(&app, &s);
+    Ok(())
+}
+
 #[tauri::command]
 pub fn get_creature_definitions(rt: Rt) -> Result<Vec<CreatureDefinition>, String> {
     rt.db.definitions().map_err(|e| e.to_string())

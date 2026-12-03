@@ -42,7 +42,7 @@ export default function App() {
   }, [init]);
 
   if (!ready || !settings) {
-    return <div className="flex min-h-screen items-center justify-center bg-hex text-neutral-500">Summoning…</div>;
+    return <div className="app-bg flex min-h-screen items-center justify-center text-neutral-400">Summoning…</div>;
   }
   if (!settings.acceptedIntrusive) {
     return <Consent />;
@@ -51,34 +51,41 @@ export default function App() {
   const Current = PAGES[page];
 
   return (
-    <div className="flex h-screen bg-hex text-neutral-100">
-      <nav className="flex w-52 shrink-0 flex-col border-r border-neutral-800 bg-neutral-950/60 p-3">
-        <div className="mb-6 flex items-center gap-2.5 px-2 pt-1">
-          <Art name="pumpkin" size={34} alt="" />
-          <span className="text-lg font-bold leading-tight">
-            <span className="text-pumpkin">Halloween</span>
+    <div className="app-bg flex h-screen text-neutral-100">
+      <nav className="flex w-56 shrink-0 flex-col border-r border-line bg-black/20 p-3">
+        <div className="mb-7 flex items-center gap-2.5 px-2 pt-1">
+          <Art name="pumpkin" size={36} alt="" className="drop-shadow-[0_3px_8px_rgba(234,88,12,0.35)]" />
+          <span className="font-display text-lg font-bold leading-tight text-bone">
+            Halloween
             <br />
             Desktop
           </span>
         </div>
-        {NAV.map(({ page: p, label, icon: Icon }) => (
-          <button
-            key={p}
-            onClick={() => setPage(p)}
-            className={`mb-1 flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition ${page === p ? "bg-neutral-800 text-white" : "text-neutral-400 hover:bg-neutral-900 hover:text-neutral-200"}`}
-          >
-            <Icon className="h-4 w-4" />
-            {label}
-          </button>
-        ))}
-        <div className="mt-auto px-2 text-[11px] leading-relaxed text-neutral-600">Runs in the tray. Closing this window keeps the haunting going.</div>
+        {NAV.map(({ page: p, label, icon: Icon }) => {
+          const active = page === p;
+          return (
+            <button
+              key={p}
+              onClick={() => setPage(p)}
+              aria-current={active ? "page" : undefined}
+              className={`group relative mb-0.5 flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember ${
+                active ? "bg-panel2 text-white" : "text-neutral-300 hover:bg-panel hover:text-white"
+              }`}
+            >
+              {active && <span className="absolute left-0 top-1.5 h-[calc(100%-0.75rem)] w-0.5 rounded-full bg-pumpkin" />}
+              <Icon className={`h-4 w-4 ${active ? "text-ember" : "text-neutral-500 group-hover:text-neutral-300"}`} />
+              {label}
+            </button>
+          );
+        })}
+        <div className="mt-auto px-2 text-[11px] leading-relaxed text-neutral-500">Runs in the tray. Closing this window keeps the haunting going.</div>
       </nav>
 
       <main className="flex-1 overflow-y-auto p-6">
         {error && (
-          <div className="mb-4 flex items-start justify-between gap-4 rounded-lg border border-red-800 bg-red-950/60 px-4 py-2 text-sm text-red-200">
+          <div className="mb-4 flex items-start justify-between gap-4 rounded-lg border border-blood/70 bg-red-950/60 px-4 py-2.5 text-sm text-red-100">
             <span>{error}</span>
-            <button onClick={clearError} aria-label="Dismiss" className="text-red-300 hover:text-white">
+            <button onClick={clearError} aria-label="Dismiss" className="rounded text-red-300 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember">
               <X className="h-4 w-4" />
             </button>
           </div>
