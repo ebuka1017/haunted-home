@@ -278,6 +278,8 @@ pub struct GameSnapshot {
 #[serde(rename_all = "camelCase")]
 pub struct GameStatus {
     pub overlay_active: bool,
+    /// Why the overlay is dormant, phrased for the user (null when it is live).
+    pub suspend_reason: Option<String>,
     pub paused: bool,
     pub intensity: Intensity,
     pub active_creature_count: u32,

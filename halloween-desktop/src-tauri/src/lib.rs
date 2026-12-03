@@ -114,6 +114,7 @@ pub fn run() {
             commands::get_weapons,
             commands::get_effects,
             commands::trigger_scare,
+            commands::restart_overlay,
             commands::get_stats,
             commands::get_challenges,
             commands::get_recent_kills,

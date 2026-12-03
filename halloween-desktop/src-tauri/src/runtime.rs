@@ -70,13 +70,28 @@ pub fn in_quiet_hours(start: &str, end: &str, now: chrono::NaiveTime) -> bool {
 impl RuntimeState {
     /// True when nothing should be simulated or shown.
     pub fn suspended(&self) -> bool {
-        self.overlay_monitors.is_empty()
-            || self.settings.paused
-            || !self.settings.overlay_enabled
-            || !self.settings.accepted_intrusive
-            || self.locked
-            || self.quiet
-            || (self.settings.hide_on_fullscreen && self.fullscreen_busy)
+        self.suspend_reason().is_some()
+    }
+
+    /// Why the overlay is dormant right now, phrased for the user. `None` means it is live.
+    pub fn suspend_reason(&self) -> Option<&'static str> {
+        if !self.settings.accepted_intrusive {
+            Some("The overlay is turned off until you accept the welcome screen.")
+        } else if !self.settings.overlay_enabled {
+            Some("The overlay is switched off in Desktop settings.")
+        } else if self.settings.paused {
+            Some("Effects are paused. Resume them first.")
+        } else if self.locked {
+            Some("Your PC is locked.")
+        } else if self.quiet {
+            Some("Quiet hours are active.")
+        } else if self.settings.hide_on_fullscreen && self.fullscreen_busy {
+            Some("A fullscreen app is in the foreground, so the overlay is hidden. Turn off \"Hide during fullscreen apps\" in Desktop settings to override.")
+        } else if self.overlay_monitors.is_empty() {
+            Some("The overlay window isn't running yet. Try Restart overlay in Desktop settings.")
+        } else {
+            None
+        }
     }
 
     pub fn is_unlocked(&self, unlock_kills: u32) -> bool {
@@ -210,8 +225,8 @@ impl Runtime {
     /// Spawn a specific creature right now (Creatures panel "summon").
     pub fn summon(&self, def_id: &str) -> Result<(), String> {
         let mut st = self.lock();
-        if st.suspended() {
-            return Err("Effects are paused or the overlay is not active.".into());
+        if let Some(reason) = st.suspend_reason() {
+            return Err(reason.into());
         }
         let unlock = st.definitions.iter().find(|d| d.id == def_id).map(|d| d.unlock_kills).ok_or("Unknown creature.")?;
         if !st.is_unlocked(unlock) {
@@ -231,8 +246,8 @@ impl Runtime {
 
     pub fn trigger_scare(&self, kind: Option<&str>) -> Result<(), String> {
         let mut guard = self.lock();
-        if guard.suspended() {
-            return Err("Effects are paused or the overlay is not active.".into());
+        if let Some(reason) = guard.suspend_reason() {
+            return Err(reason.into());
         }
         let st = &mut *guard;
         let ids = st.engine.display_ids();
@@ -270,6 +285,7 @@ impl Runtime {
         let st = self.lock();
         GameStatus {
             overlay_active: !st.suspended(),
+            suspend_reason: st.suspend_reason().map(|s| s.to_string()),
             paused: st.settings.paused,
             intensity: st.settings.intensity,
             active_creature_count: st.engine.active_count() as u32,

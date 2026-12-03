@@ -15,6 +15,7 @@ export const api = {
   getWeapons: () => invoke<WeaponDef[]>("get_weapons"),
   getEffects: () => invoke<EffectDefinition[]>("get_effects"),
   triggerScare: (kind?: string) => invoke<void>("trigger_scare", { kind: kind ?? null }),
+  restartOverlay: () => invoke<void>("restart_overlay"),
   getStats: () => invoke<StatsSummary>("get_stats"),
   getChallenges: () => invoke<Challenge[]>("get_challenges"),
   getRecentKills: (limit = 10) => invoke<KillEvent[]>("get_recent_kills", { limit }),

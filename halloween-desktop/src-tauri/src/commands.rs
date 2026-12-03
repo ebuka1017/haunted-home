@@ -189,6 +189,12 @@ pub fn trigger_scare(rt: Rt, kind: Option<String>) -> Result<(), String> {
     rt.trigger_scare(kind.as_deref())
 }
 
+/// Rebuild the overlay windows. Useful if they failed to appear on this display setup.
+#[tauri::command]
+pub fn restart_overlay(app: AppHandle) {
+    overlay::restart(&app);
+}
+
 #[tauri::command]
 pub fn get_stats(rt: Rt) -> Result<StatsSummary, String> {
     rt.stats()

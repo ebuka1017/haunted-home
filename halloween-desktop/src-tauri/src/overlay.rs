@@ -124,6 +124,13 @@ pub fn sync(app: &AppHandle) {
     rt.set_overlay_monitors(if created.len() == want.len() { want } else { created });
 }
 
+/// Tear every overlay down and rebuild from scratch (the Desktop panel's "Restart overlay").
+pub fn restart(app: &AppHandle) {
+    destroy_overlays(app);
+    app.state::<Arc<Runtime>>().set_overlay_monitors(Vec::new());
+    sync_in_background(app);
+}
+
 /// Window creation must not run on the main thread's callbacks (deadlocks on Windows).
 pub fn sync_in_background(app: &AppHandle) {
     if SYNC_RUNNING.swap(true, Ordering::SeqCst) {

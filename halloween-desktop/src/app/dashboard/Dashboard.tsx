@@ -8,11 +8,7 @@ import type { Challenge, Intensity, KillEvent, StatsSummary } from "@/types";
 
 function statusLine(s: ReturnType<typeof useApp.getState>["status"]): { text: string; tone: "info" | "warn" } {
   if (!s) return { text: "Starting…", tone: "info" };
-  if (s.paused) return { text: "Paused — nothing is spawning.", tone: "warn" };
-  if (s.quietHours) return { text: "Quiet hours are active — the overlay is resting.", tone: "warn" };
-  if (s.locked) return { text: "Your PC is locked — effects are suspended.", tone: "warn" };
-  if (s.suspendedFullscreen) return { text: "A fullscreen app is active — the overlay is hidden.", tone: "warn" };
-  if (!s.overlayActive) return { text: "The overlay is off.", tone: "warn" };
+  if (s.suspendReason) return { text: s.suspendReason, tone: "warn" };
   return { text: `Haunting your desktop across ${s.displayCount} display${s.displayCount === 1 ? "" : "s"}.`, tone: "info" };
 }
 
@@ -77,7 +73,7 @@ export default function Dashboard() {
                 <Pause className="h-4 w-4" /> Pause
               </Button>
             )}
-            <Button variant="ghost" onClick={scare} disabled={busy || !status?.overlayActive}>
+            <Button variant="ghost" onClick={scare} disabled={busy}>
               <Sparkles className="h-4 w-4" /> Scare me now
             </Button>
             {note && <span className="text-sm text-neutral-400">{note}</span>}

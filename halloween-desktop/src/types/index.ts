@@ -153,6 +153,7 @@ export interface GameSnapshot {
 
 export interface GameStatus {
   overlayActive: boolean;
+  suspendReason: string | null;
   paused: boolean;
   intensity: Intensity;
   activeCreatureCount: number;
