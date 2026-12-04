@@ -1,28 +1,72 @@
 # Halloween Desktop
 
-Cross-platform (Windows + macOS) desktop overlay app built with **Tauri 2 + React + TypeScript + Rust**. It renders animated creatures and horror effects over the live desktop, lets the user eliminate creatures via a configurable global hotkey (aiming with the real cursor), persists kills in SQLite, and supports importing custom sprite-sheet creatures.
+A Windows desktop app built with **Tauri 2 + React + TypeScript + Rust** that haunts your desktop. Creatures crawl, float and walk across your screen, blood and jump scares appear at random, and you kill creatures with a global shortcut (auto-aim or precise). Kills are saved locally as statistics, daily challenges and unlocks, and you can import your own sprite-sheet creatures. macOS support is planned (see `../.kiro/specs/macos-support/`).
 
-## Status
+## Getting started
 
-Scaffold stage. The folder skeleton, frontend config, and shared TypeScript types are in place. The native build is **blocked pending toolchain install**:
+The app runs on Windows 10 and 11.
 
-- Rust toolchain (`rustc`/`cargo`) — not yet installed
-- MSVC C++ Build Tools (Windows) — not yet installed
-- pnpm — installed (`npm i -g pnpm`)
+### 1. Install the tools (one time)
 
-Install order (once ready):
+| Tool | How to install |
+| --- | --- |
+| Node.js 20 or newer | Download from [nodejs.org](https://nodejs.org) |
+| pnpm | `npm install -g pnpm` |
+| Visual Studio 2022 Build Tools with **Desktop development with C++** | In an **administrator** terminal: `winget install --id Microsoft.VisualStudio.2022.BuildTools --override "--quiet --wait --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"` |
+| Rust (stable, MSVC toolchain) | `winget install --id Rustlang.Rustup`, then open a new terminal and run `rustup default stable-msvc` |
 
-1. MSVC Build Tools (elevated terminal):
-   `winget install --id Microsoft.VisualStudio.2022.BuildTools --override "--quiet --wait --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"`
-2. Rust (normal terminal):
-   `winget install --id Rustlang.Rustup`
-3. Reopen the terminal, then `rustup default stable-msvc`.
+WebView2 comes with Windows 11. On Windows 10, if the check in step 2 reports WebView2 missing, install the Evergreen runtime from Microsoft.
 
-Then, in `halloween-desktop/`:
+### 2. Build and run
+
+From the `halloween-desktop` folder:
 
 ```bash
-pnpm install
-pnpm tauri dev
+pnpm install                  # first time only
+pnpm app info                 # optional: checks Node, Rust, MSVC and WebView2
+pnpm app dev                  # run with live reload while you change the code
+pnpm app build --no-bundle    # build the app
+```
+
+The build produces `src-tauri\target\release\halloween-desktop.exe`. Double-click it to play. The first build takes several minutes; later builds take one to three.
+
+Use `pnpm app` rather than `pnpm tauri`, and `pnpm cargo` rather than `cargo`. They work in any terminal. In Git Bash, the GNU `link` tool hides the Microsoft linker and Rust builds fail; the wrappers fix the PATH first.
+
+`pnpm app build` without `--no-bundle` also tries to make installers in `src-tauri\target\release\bundle\`. That hasn't been tested yet, and the first run downloads the installer tools.
+
+### 3. First run
+
+1. Six short welcome screens explain what the app does: the see-through overlay, the kill shortcut (you choose it here), local-only storage, and the safety limits on scares. Tick the box on the last screen and press **Start the haunting**. Nothing appears on your desktop before that.
+2. On the Dashboard, press **Start**. The dashboard minimizes and the first creature appears within 12 seconds.
+3. To kill a creature, press your kill shortcut (default **Ctrl+Shift+K**). With auto-aim, the default, the shot hits the creature nearest your mouse pointer. To require pointing right at it, choose **Precise** in Arsenal.
+4. To get back to the dashboard, click the pumpkins in the bottom-right corner or the tray icon. Drag the pumpkins to move them to another corner.
+
+### Everyday controls
+
+| To | Do this |
+| --- | --- |
+| Pause and clear all creatures and effects | Press **Ctrl+Alt+Shift+H** (press again to resume), or tray → Pause effects |
+| Get a scare on demand | Dashboard → Scare me now, or tray → Scare me now |
+| Undo the Windows reskin | Tray → **Restore my desktop**, or run `halloween-desktop.exe --restore-appearance` |
+| Quit | Tray → Quit. Closing the dashboard only hides it, and the haunting keeps running. |
+
+In Settings you can turn on reduced motion (no screen shake, milder scares), set quiet hours, and change the theme song volume. Desktop → Effects switches individual effects on and off.
+
+### Your data
+
+Kills, statistics and settings are stored in `%APPDATA%\com.halloweendesktop.haunt\halloween.db`. The app makes no network connections. To clear your kill history, use Settings → Reset all statistics.
+
+### Customize
+
+- **Theme songs:** put `.mp3`, `.ogg`, `.m4a` or `.wav` files in `src/assets/music/` and rebuild. They play in a loop as a playlist.
+- **Your own creatures:** Workshop → import a PNG sprite sheet. No rebuild needed.
+- **Built-in art:** `pnpm sprites`, `pnpm art` and `pnpm wallpapers` regenerate the creatures, illustrations and wallpapers. `pnpm props` re-renders the KayKit Halloween Bits props and needs that pack on disk; set `HALLOWEEN_BITS` to its `Assets/gltf` folder.
+
+### Tests
+
+```bash
+pnpm test               # frontend (Vitest), including the 3-flashes-per-second check on every effect
+pnpm cargo test --lib   # Rust
 ```
 
 ## Architecture (summary)
