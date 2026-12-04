@@ -7,6 +7,7 @@ export type CreatureState = "spawning" | "idle" | "walking" | "crawling" | "floa
 export type CreatureCategory = "spider" | "cockroach" | "ghost" | "frankenstein" | "rat" | "clown" | "zombie" | "doll" | "monster" | "other";
 export type MovementType = "spider" | "cockroach" | "ghost" | "frankenstein" | "clown" | "static";
 export type Intensity = "low" | "medium" | "high";
+export type TargetingMode = "precise" | "auto";
 export type ShotOutcome = "miss" | "hit" | "kill" | "fizzle";
 
 export interface AnimationDef {
@@ -131,7 +132,7 @@ export interface ShotEvent {
 export interface EffectDefinition {
   id: string;
   name: string;
-  group: "blood" | "jumpscare" | "environmental";
+  group: "blood" | "jumpscare" | "environmental" | "message";
   weight: number;
   cooldownSec: number;
   durationMs: number;
@@ -174,6 +175,7 @@ export interface Settings {
   paused: boolean;
   overlayEnabled: boolean;
   activeWeaponId: string;
+  targeting: TargetingMode;
   killShortcut: string;
   panicShortcut: string;
   audio: boolean;
@@ -198,6 +200,11 @@ export interface Settings {
   quietStart: string;
   quietEnd: string;
   progressionEnabled: boolean;
+  cornerLauncher: boolean;
+  /** 0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right. */
+  launcherCorner: number;
+  /** Index in the left-to-right monitor list; -1 is the primary monitor. */
+  launcherMonitor: number;
   reskinEnabled: boolean;
   reskinWallpaper: boolean;
   reskinSystemColors: boolean;

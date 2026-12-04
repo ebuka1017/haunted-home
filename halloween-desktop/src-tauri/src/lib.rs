@@ -84,8 +84,13 @@ pub fn run() {
             let handle = app.handle().clone();
             let settings = rt.lock().settings.clone();
             if settings.accepted_intrusive {
-                if let Err(e) = shortcut::register(&handle, &settings.kill_shortcut, &settings.panic_shortcut) {
-                    log::warn!("{e}");
+                let active = shortcut::register_resilient(&handle, &settings.kill_shortcut, &settings.panic_shortcut);
+                if active != settings.kill_shortcut {
+                    // Persist the recovered shortcut so the dashboard shows what actually works.
+                    let mut s = settings.clone();
+                    s.kill_shortcut = active;
+                    let _ = rt.db.save_settings(&s);
+                    rt.replace_settings(s);
                 }
                 overlay::sync_in_background(&handle);
             }
@@ -98,6 +103,7 @@ pub fn run() {
                 if window.label() == "main" {
                     api.prevent_close();
                     let _ = window.hide();
+                    let _ = tauri::Emitter::emit_to(window, "main", "dashboard-visibility", false);
                 }
             }
         })
@@ -107,6 +113,9 @@ pub fn run() {
             commands::update_settings,
             commands::set_consent,
             commands::set_paused,
+            commands::start_haunting,
+            commands::open_dashboard,
+            commands::launcher_drag_start,
             commands::get_creature_definitions,
             commands::set_creature_enabled,
             commands::set_creature_weight,
@@ -115,6 +124,8 @@ pub fn run() {
             commands::get_effects,
             commands::trigger_scare,
             commands::restart_overlay,
+            commands::suspend_hotkeys,
+            commands::resume_hotkeys,
             commands::get_stats,
             commands::get_challenges,
             commands::get_recent_kills,

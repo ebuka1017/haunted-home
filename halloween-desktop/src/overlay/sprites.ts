@@ -4,6 +4,10 @@ import type { AnimationMetadata, CreatureDefinition } from "@/types";
 // Bundled sprite sheets, resolved by file name at build time.
 const bundled = import.meta.glob("../assets/creatures/*.png", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
 
+// Baked scenery props (KayKit Halloween Bits, CC0), keyed by file name without extension.
+const propFiles = import.meta.glob("../assets/props/*.png", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
+export const PROP_URLS: [string, string][] = Object.entries(propFiles).map(([p, url]) => [p.split("/").pop()!.replace(/\.png$/, ""), url]);
+
 const blobCache = new Map<string, string>();
 
 /**

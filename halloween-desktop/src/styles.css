@@ -86,7 +86,33 @@ input[type="range"]::-webkit-slider-thumb:hover {
   background: #fb923c;
 }
 
-/* The overlay window uses a fully transparent root. */
+/* The launcher's candle glow: a slow, small brightness drift (well under one cycle per
+   second and a tiny luminance change, so nowhere near a flash). Off for reduced motion. */
+@keyframes candle-flicker {
+  0%,
+  100% {
+    opacity: 0.8;
+  }
+  35% {
+    opacity: 1;
+  }
+  55% {
+    opacity: 0.88;
+  }
+  75% {
+    opacity: 0.97;
+  }
+}
+.candle-flicker {
+  animation: candle-flicker 3.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .candle-flicker {
+    animation: none;
+  }
+}
+
+/* The overlay and launcher windows use a fully transparent root. */
 .overlay-root,
 .overlay-root html,
 .overlay-root body,

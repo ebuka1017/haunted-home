@@ -12,6 +12,7 @@ const EFFECT_SOUND: Record<string, SoundName> = {
   hand_reach: "whoosh",
   spider_drop: "whoosh",
   bats: "flutter",
+  graveyard: "whoosh",
   blood_splash: "drip",
   screen_shake: "thud",
 };

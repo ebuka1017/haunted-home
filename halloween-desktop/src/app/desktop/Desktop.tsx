@@ -43,6 +43,7 @@ export default function Desktop() {
   const groups: { key: EffectDefinition["group"]; title: string }[] = [
     { key: "blood", title: "Blood" },
     { key: "jumpscare", title: "Jump scares" },
+    { key: "message", title: "Messages" },
     { key: "environmental", title: "Environmental" },
   ];
 
@@ -76,7 +77,7 @@ export default function Desktop() {
           <Toggle label="Keep out of screenshots & screen sharing" checked={settings.hideFromCapture} onChange={(v) => void patch({ hideFromCapture: v })} />
           <Toggle label="Window-aware creatures" hint="Spiders walk window title bars; Frankenstein strolls along window tops" checked={settings.windowAware} onChange={(v) => void patch({ windowAware: v })} />
           <div className="mt-3">
-            <div className="mb-1 text-xs uppercase tracking-wide text-neutral-500">Intensity</div>
+            <div className="mb-1 text-xs font-medium text-neutral-400">Intensity</div>
             <Segmented<Intensity>
               value={settings.intensity}
               onChange={(v) => void patch({ intensity: v })}
@@ -100,7 +101,7 @@ export default function Desktop() {
         <Card title="Effects">
           {groups.map((g) => (
             <div key={g.key} className="mb-3 last:mb-0">
-              <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-neutral-500">{g.title}</div>
+              <div className="mb-1 text-xs font-semibold text-neutral-400">{g.title}</div>
               {effects.filter((e) => e.group === g.key).map((e) => (
                 <Toggle key={e.id} label={e.name} checked={effEnabled(e.id)} onChange={(v) => toggleEffect(e.id, v)} />
               ))}
@@ -108,6 +109,23 @@ export default function Desktop() {
           ))}
         </Card>
       </div>
+
+      <Card title="Pumpkin launcher" className="mt-4">
+        <div className="flex flex-wrap items-start gap-6">
+          <div className="min-w-[16rem] flex-1">
+            <Toggle
+              label="Show the pumpkins"
+              hint="A group of pumpkins in a corner of your screen. Click them to open this dashboard, or drag them to another corner."
+              checked={settings.cornerLauncher}
+              onChange={(v) => void patch({ cornerLauncher: v })}
+            />
+          </div>
+          <div>
+            <div className="mb-1.5 text-xs font-medium text-neutral-400">Corner</div>
+            <CornerPicker value={settings.launcherCorner} onChange={(c) => void patch({ launcherCorner: c })} disabled={!settings.cornerLauncher} />
+          </div>
+        </div>
+      </Card>
 
       <Card title="Desktop reskin (Windows)" className="mt-4">
         <p className="mb-3 text-sm text-neutral-400">
@@ -151,6 +169,39 @@ export default function Desktop() {
         )}
       </Card>
     </>
+  );
+}
+
+const CORNERS = [
+  { value: 0, label: "Top left", pos: "left-1.5 top-1.5" },
+  { value: 1, label: "Top right", pos: "right-1.5 top-1.5" },
+  { value: 2, label: "Bottom left", pos: "bottom-1.5 left-1.5" },
+  { value: 3, label: "Bottom right", pos: "bottom-1.5 right-1.5" },
+];
+
+/** A miniature screen with one button per corner. */
+function CornerPicker({ value, onChange, disabled }: { value: number; onChange: (corner: number) => void; disabled?: boolean }) {
+  return (
+    <div role="radiogroup" aria-label="Launcher corner" className={`relative h-20 w-32 rounded-lg border border-line bg-panel2/50 ${disabled ? "opacity-50" : ""}`}>
+      {CORNERS.map((c) => {
+        const active = c.value === value;
+        return (
+          <button
+            key={c.value}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            aria-label={c.label}
+            title={c.label}
+            disabled={disabled}
+            onClick={() => onChange(c.value)}
+            className={`absolute ${c.pos} h-6 w-6 rounded-md border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember ${
+              active ? "border-pumpkin bg-pumpkin" : "border-line bg-panel hover:border-neutral-500"
+            }`}
+          />
+        );
+      })}
+    </div>
   );
 }
 

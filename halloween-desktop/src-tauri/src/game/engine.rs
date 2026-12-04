@@ -239,15 +239,34 @@ impl Engine {
         c.motion.alpha = c.motion.alpha.max(0.6);
     }
 
-    /// Resolve a shot at a display-local point with `weapon`.
-    pub fn shoot(&mut self, display_id: i32, x: f32, y: f32, weapon: &WeaponDef) -> ShotResult {
-        let none = ShotResult { outcome: ShotOutcome::Miss, creature_id: None, definition_id: None, creature_name: None, category: None, target: None };
-        let Some(idx) = self.check_collision(display_id, x, y) else { return none };
+    /// Nearest living creature on `display_id` to the point that `weapon` can kill.
+    pub fn nearest_targetable(&self, display_id: i32, x: f32, y: f32, weapon: &WeaponDef) -> Option<usize> {
+        self.creatures
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| c.display_id == display_id && !c.killed)
+            .filter(|(_, c)| self.defs.get(&c.def_id).map(|d| weapon.can_target(d.category)).unwrap_or(false))
+            .min_by(|(_, a), (_, b)| {
+                let da = (a.motion.x - x).powi(2) + (a.motion.y - y).powi(2);
+                let db = (b.motion.x - x).powi(2) + (b.motion.y - y).powi(2);
+                da.total_cmp(&db)
+            })
+            .map(|(i, _)| i)
+    }
+
+    /// Apply `weapon` to the creature at `idx`, returning the outcome.
+    fn resolve_hit(&mut self, idx: usize, weapon: &WeaponDef) -> ShotResult {
+        let miss = ShotResult { outcome: ShotOutcome::Miss, creature_id: None, definition_id: None, creature_name: None, category: None, target: None };
         let c = &self.creatures[idx];
-        let Some(def) = self.defs.get(&c.def_id).cloned() else { return none };
-        let target = Some((c.motion.x, c.motion.y));
-        let creature_id = Some(c.id.clone());
-        let base = ShotResult { outcome: ShotOutcome::Fizzle, creature_id, definition_id: Some(def.id.clone()), creature_name: Some(def.name.clone()), category: Some(def.category), target };
+        let Some(def) = self.defs.get(&c.def_id).cloned() else { return miss };
+        let base = ShotResult {
+            outcome: ShotOutcome::Fizzle,
+            creature_id: Some(c.id.clone()),
+            definition_id: Some(def.id.clone()),
+            creature_name: Some(def.name.clone()),
+            category: Some(def.category),
+            target: Some((c.motion.x, c.motion.y)),
+        };
         if !weapon.can_target(def.category) {
             return base;
         }
@@ -257,6 +276,26 @@ impl Engine {
             ShotResult { outcome: ShotOutcome::Kill, ..base }
         } else {
             ShotResult { outcome: ShotOutcome::Hit, ..base }
+        }
+    }
+
+    fn no_target() -> ShotResult {
+        ShotResult { outcome: ShotOutcome::Miss, creature_id: None, definition_id: None, creature_name: None, category: None, target: None }
+    }
+
+    /// Precise shot: the cursor must be on a creature's hitbox.
+    pub fn shoot(&mut self, display_id: i32, x: f32, y: f32, weapon: &WeaponDef) -> ShotResult {
+        match self.check_collision(display_id, x, y) {
+            Some(idx) => self.resolve_hit(idx, weapon),
+            None => Self::no_target(),
+        }
+    }
+
+    /// Auto-aim shot: hit the nearest creature the weapon can kill on this display.
+    pub fn shoot_auto(&mut self, display_id: i32, x: f32, y: f32, weapon: &WeaponDef) -> ShotResult {
+        match self.nearest_targetable(display_id, x, y, weapon) {
+            Some(idx) => self.resolve_hit(idx, weapon),
+            None => Self::no_target(),
         }
     }
 
@@ -391,6 +430,37 @@ mod tests {
         assert_eq!(e.active_count(), 1);
         assert_eq!(e.shoot(0, 300.0, 300.0, &pistol).outcome, ShotOutcome::Kill);
         assert_eq!(e.active_count(), 0);
+    }
+
+    #[test]
+    fn auto_aim_hits_the_nearest_creature_without_precise_aiming() {
+        let mut e = engine();
+        parked(&mut e, "spider", 0, 200.0, 200.0);
+        let far = parked(&mut e, "cockroach", 0, 1600.0, 900.0);
+        let pistol = find_weapon("pistol").unwrap();
+        // Cursor nowhere near either creature; auto-aim still fires at the closer one.
+        let r = e.shoot_auto(0, 300.0, 260.0, &pistol);
+        assert_eq!(r.outcome, ShotOutcome::Kill);
+        assert_eq!(r.definition_id.as_deref(), Some("spider"));
+        // The far creature is untouched and is picked only when the cursor is nearer to it.
+        assert!(e.get_game_snapshot().iter().any(|c| c.id == far));
+        assert_eq!(e.shoot_auto(0, 1500.0, 850.0, &pistol).definition_id.as_deref(), Some("cockroach"));
+    }
+
+    #[test]
+    fn auto_aim_respects_weapon_compatibility_and_display() {
+        let mut e = engine();
+        parked(&mut e, "spider", 0, 500.0, 500.0); // closest, but holy water can't touch it
+        parked(&mut e, "ghost", 0, 1200.0, 700.0);
+        parked(&mut e, "ghost", 1, 100.0, 100.0); // other display, must be ignored
+        let holy = find_weapon("holywater").unwrap();
+        let r = e.shoot_auto(0, 500.0, 500.0, &holy);
+        assert_eq!(r.outcome, ShotOutcome::Kill);
+        assert_eq!(r.definition_id.as_deref(), Some("ghost"), "holy water skips the nearer spider for the ghost");
+        // No compatible target on this display's cursor with a ghost-only weapon and no ghosts.
+        let mut e2 = engine();
+        e2.spawn_creature("spider", Some(0));
+        assert_eq!(e2.shoot_auto(0, 0.0, 0.0, &holy).outcome, ShotOutcome::Miss);
     }
 
     #[test]

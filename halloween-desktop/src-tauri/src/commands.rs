@@ -8,7 +8,7 @@ use crate::game::weapons::{builtin_weapons, find_weapon};
 use crate::runtime::{parse_hhmm, Runtime};
 use crate::{overlay, shortcut};
 use std::sync::Arc;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_autostart::ManagerExt;
 
 type Rt<'a> = State<'a, Arc<Runtime>>;
@@ -48,6 +48,9 @@ fn validate(s: &Settings) -> Result<(), String> {
     }
     if find_weapon(&s.active_weapon_id).is_none() {
         return Err("Unknown weapon.".into());
+    }
+    if s.launcher_corner > 3 {
+        return Err("The launcher corner must be top left, top right, bottom left or bottom right.".into());
     }
     Ok(())
 }
@@ -99,11 +102,27 @@ pub fn update_settings(app: AppHandle, rt: Rt, patch: serde_json::Value) -> Resu
     if new.hide_from_capture != old.hide_from_capture {
         overlay::apply_capture_protection(&app, new.hide_from_capture);
     }
-    if new.overlay_enabled != old.overlay_enabled || new.multi_monitor != old.multi_monitor {
+    let launcher_changed = new.corner_launcher != old.corner_launcher
+        || new.launcher_corner != old.launcher_corner
+        || new.launcher_monitor != old.launcher_monitor
+        || new.hide_on_fullscreen != old.hide_on_fullscreen;
+    if new.overlay_enabled != old.overlay_enabled || new.multi_monitor != old.multi_monitor || launcher_changed {
         overlay::sync_in_background(&app);
     }
     announce(&app, &new);
     Ok(new)
+}
+
+/// The pumpkin launcher was clicked: bring up the dashboard.
+#[tauri::command]
+pub fn open_dashboard(app: AppHandle) {
+    crate::tray::show_main(&app, Some("dashboard"));
+}
+
+/// The pumpkin launcher is being dragged: the OS moves it, then it snaps to a corner.
+#[tauri::command]
+pub fn launcher_drag_start(app: AppHandle) {
+    overlay::begin_launcher_drag(&app);
 }
 
 /// Grant or withdraw consent. Withdrawing intrusive consent destroys the overlays and
@@ -126,8 +145,11 @@ pub fn set_consent(app: AppHandle, rt: Rt, intrusive: bool, invasive: bool) -> R
         crate::appearance::restore(&app);
     }
     if intrusive {
-        if let Err(e) = shortcut::register(&app, &s.kill_shortcut, &s.panic_shortcut) {
-            log::warn!("{e}");
+        let active = shortcut::register_resilient(&app, &s.kill_shortcut, &s.panic_shortcut);
+        if active != s.kill_shortcut {
+            s.kill_shortcut = active;
+            let _ = rt.db.save_settings(&s);
+            rt.replace_settings(s.clone());
         }
     } else {
         shortcut::unregister_all(&app);
@@ -145,21 +167,36 @@ pub fn set_paused(app: AppHandle, rt: Rt, paused: bool) -> Settings {
     s
 }
 
-/// Dashboard "Start" button: make sure the overlay is on and running, then hide the
-/// dashboard to the tray so the haunting continues in the background.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StartResult {
+    pub started: bool,
+    /// Set when something still keeps the overlay dormant (quiet hours, for example).
+    pub reason: Option<String>,
+}
+
+/// Dashboard "Start" button: resume, make sure the overlay is on, bring the first creature
+/// in within seconds, then minimize the dashboard so the haunting runs in the background.
+/// If something would still keep the overlay dormant, say so instead of minimizing.
 #[tauri::command]
-pub fn start_haunting(app: AppHandle, rt: Rt) -> Result<(), String> {
+pub fn start_haunting(app: AppHandle, rt: Rt) -> Result<StartResult, String> {
     let mut s = rt.lock().settings.clone();
     s.paused = false;
     s.overlay_enabled = true;
     rt.db.save_settings(&s).map_err(|e| e.to_string())?;
     rt.replace_settings(s.clone());
+    rt.lock().spawn.soon();
     overlay::sync_in_background(&app);
-    if let Some(w) = app.get_webview_window("main") {
-        let _ = w.hide();
-    }
     announce(&app, &s);
-    Ok(())
+
+    if let Some(reason) = rt.lock().start_blocker() {
+        return Ok(StartResult { started: false, reason: Some(reason.to_string()) });
+    }
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.minimize();
+    }
+    let _ = app.emit_to("main", "dashboard-visibility", false);
+    Ok(StartResult { started: true, reason: None })
 }
 
 #[tauri::command]
@@ -210,6 +247,23 @@ pub fn trigger_scare(rt: Rt, kind: Option<String>) -> Result<(), String> {
 #[tauri::command]
 pub fn restart_overlay(app: AppHandle) {
     overlay::restart(&app);
+}
+
+/// Release the global hotkeys while the user records a new one, so Windows hands the key
+/// press to the recorder instead of firing the old shortcut.
+#[tauri::command]
+pub fn suspend_hotkeys(app: AppHandle) {
+    shortcut::unregister_all(&app);
+}
+
+/// Re-register the saved hotkeys after recording (only once consent has been given).
+#[tauri::command]
+pub fn resume_hotkeys(app: AppHandle, rt: Rt) -> Result<(), String> {
+    let s = rt.lock().settings.clone();
+    if !s.accepted_intrusive {
+        return Ok(());
+    }
+    shortcut::register(&app, &s.kill_shortcut, &s.panic_shortcut)
 }
 
 #[tauri::command]

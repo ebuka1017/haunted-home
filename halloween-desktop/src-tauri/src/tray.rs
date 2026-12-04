@@ -15,6 +15,7 @@ pub fn show_main(app: &AppHandle, page: Option<&str>) {
         let _ = w.unminimize();
         let _ = w.set_focus();
     }
+    let _ = app.emit_to("main", "dashboard-visibility", true);
     if let Some(p) = page {
         let _ = app.emit("navigate", p);
     }

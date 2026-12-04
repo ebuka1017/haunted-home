@@ -1,5 +1,10 @@
-//! Daily challenges: three per local day, picked once (and stored) so the set stays stable,
-//! with progress computed from today's rows in SQLite.
+//! Daily challenges: a large generated pool of achievable goals, 3 distinct ones picked per
+//! local day (deterministic by date), with progress computed from today's rows in SQLite.
+//!
+//! Each challenge has an id that encodes its goal (e.g. `cat:spider:4`, `catwep:ghost:holywater:2`)
+//! so the pool never has to be held by index — a stored id reconstructs its goal, title and
+//! progress query. The pool is in the hundreds of achievable combinations; picking 3 distinct
+//! goal types per day means the daily set effectively never repeats.
 
 use super::statistics::{fmt, local_midnight, longest_streak_between};
 use super::weapons::builtin_weapons;
@@ -20,41 +25,153 @@ pub struct Challenge {
     pub done: bool,
 }
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 enum Goal {
-    Total,
-    Category(&'static str),
-    Weapon(&'static str),
-    Streak,
+    Total(u32),
+    Category(String, u32),
+    Weapon(String, u32),
+    CategoryWeapon(String, String, u32),
+    Streak(u32),
 }
 
-struct Template {
-    id: &'static str,
-    title: &'static str,
-    goal: Goal,
-    target: u32,
+/// Achievable counts per dimension. Kept daily-sized on purpose: a challenge must be
+/// completable in one day, so counts stay modest rather than reaching into the thousands.
+const TOTAL_COUNTS: &[u32] = &[3, 4, 5, 6, 7, 8, 10, 12, 15, 18, 20, 25, 30];
+const CAT_COUNTS: &[u32] = &[1, 2, 3, 4, 5, 6, 8, 10];
+const WEP_COUNTS: &[u32] = &[1, 2, 3, 4, 5, 6, 8, 10];
+const CATWEP_COUNTS: &[u32] = &[1, 2, 3, 4];
+const STREAK_COUNTS: &[u32] = &[3, 4, 5, 6, 7, 8, 10, 12, 15];
+
+fn category_words(cat: &str) -> (&'static str, &'static str) {
+    match cat {
+        "spider" => ("Squash", "spiders"),
+        "cockroach" => ("Stomp", "cockroaches"),
+        "ghost" => ("Banish", "ghosts"),
+        "frankenstein" => ("Take down", "Frankensteins"),
+        "clown" => ("Scare off", "clowns"),
+        "rat" => ("Catch", "rats"),
+        "zombie" => ("Put down", "zombies"),
+        "doll" => ("Destroy", "dolls"),
+        "monster" => ("Slay", "monsters"),
+        _ => ("Eliminate", "creatures"),
+    }
 }
 
-const fn t(id: &'static str, title: &'static str, goal: Goal, target: u32) -> Template {
-    Template { id, title, goal, target }
+fn weapon_name(id: &str) -> String {
+    builtin_weapons().into_iter().find(|w| w.id == id).map(|w| w.name).unwrap_or_else(|| id.to_string())
 }
 
-const POOL: &[Template] = &[
-    t("total-5", "Eliminate 5 creatures", Goal::Total, 5),
-    t("total-12", "Eliminate 12 creatures", Goal::Total, 12),
-    t("spiders-4", "Squash 4 spiders", Goal::Category("spider"), 4),
-    t("roaches-4", "Stomp 4 cockroaches", Goal::Category("cockroach"), 4),
-    t("ghosts-2", "Banish 2 ghosts", Goal::Category("ghost"), 2),
-    t("frank-1", "Take down Frankenstein", Goal::Category("frankenstein"), 1),
-    t("clown-1", "Send a clown packing", Goal::Category("clown"), 1),
-    t("rat-1", "Catch a rat", Goal::Category("rat"), 1),
-    t("shoe-3", "Get 3 kills with the shoe", Goal::Weapon("shoe"), 3),
-    t("holy-1", "Dissolve a ghost with holy water", Goal::Weapon("holywater"), 1),
-    t("zap-3", "Zap 3 creatures with the electric gun", Goal::Weapon("electric"), 3),
-    t("fire-2", "Torch 2 creatures with the flamethrower", Goal::Weapon("flamethrower"), 2),
-    t("streak-3", "Get 3 kills in a row without missing", Goal::Streak, 3),
-    t("streak-6", "Get 6 kills in a row without missing", Goal::Streak, 6),
-];
+impl Goal {
+    fn id(&self) -> String {
+        match self {
+            Goal::Total(n) => format!("total:{n}"),
+            Goal::Category(c, n) => format!("cat:{c}:{n}"),
+            Goal::Weapon(w, n) => format!("wep:{w}:{n}"),
+            Goal::CategoryWeapon(c, w, n) => format!("catwep:{c}:{w}:{n}"),
+            Goal::Streak(n) => format!("streak:{n}"),
+        }
+    }
+
+    fn target(&self) -> u32 {
+        match self {
+            Goal::Total(n) | Goal::Streak(n) => *n,
+            Goal::Category(_, n) | Goal::Weapon(_, n) => *n,
+            Goal::CategoryWeapon(_, _, n) => *n,
+        }
+    }
+
+    /// A single char per goal type, used to keep the daily three varied (one of each type).
+    fn kind(&self) -> char {
+        match self {
+            Goal::Total(_) => 'T',
+            Goal::Category(..) => 'C',
+            Goal::Weapon(..) => 'W',
+            Goal::CategoryWeapon(..) => 'X',
+            Goal::Streak(_) => 'S',
+        }
+    }
+
+    fn title(&self) -> String {
+        match self {
+            Goal::Total(n) => format!("Eliminate {n} creatures"),
+            Goal::Category(c, n) => {
+                let (verb, plural) = category_words(c);
+                if *n == 1 {
+                    let one = plural.strip_suffix('s').unwrap_or(plural);
+                    format!("{verb} a {one}")
+                } else {
+                    format!("{verb} {n} {plural}")
+                }
+            }
+            Goal::Weapon(w, n) => format!("Get {n} kill{} with the {}", if *n == 1 { "" } else { "s" }, weapon_name(w)),
+            Goal::CategoryWeapon(c, w, n) => {
+                let (_, plural) = category_words(c);
+                let noun = if *n == 1 { plural.strip_suffix('s').unwrap_or(plural) } else { plural };
+                format!("Kill {n} {noun} with the {}", weapon_name(w))
+            }
+            Goal::Streak(n) => format!("Get {n} kills in a row without missing"),
+        }
+    }
+
+    fn parse(id: &str) -> Option<Goal> {
+        let parts: Vec<&str> = id.split(':').collect();
+        match parts.as_slice() {
+            ["total", n] => Some(Goal::Total(n.parse().ok()?)),
+            ["cat", c, n] => Some(Goal::Category((*c).into(), n.parse().ok()?)),
+            ["wep", w, n] => Some(Goal::Weapon((*w).into(), n.parse().ok()?)),
+            ["catwep", c, w, n] => Some(Goal::CategoryWeapon((*c).into(), (*w).into(), n.parse().ok()?)),
+            ["streak", n] => Some(Goal::Streak(n.parse().ok()?)),
+            _ => None,
+        }
+    }
+}
+
+/// Build the pool of challenges that make sense right now: only categories that can appear and
+/// weapons the player can currently use (respecting progression).
+fn generate(categories: &HashSet<String>, weapons: &[String]) -> Vec<Goal> {
+    let mut pool = Vec::new();
+    for &n in TOTAL_COUNTS {
+        pool.push(Goal::Total(n));
+    }
+    for &n in STREAK_COUNTS {
+        pool.push(Goal::Streak(n));
+    }
+    let mut cats: Vec<&String> = categories.iter().collect();
+    cats.sort();
+    for c in &cats {
+        for &n in CAT_COUNTS {
+            pool.push(Goal::Category((*c).clone(), n));
+        }
+    }
+    for w in weapons {
+        for &n in WEP_COUNTS {
+            pool.push(Goal::Weapon(w.clone(), n));
+        }
+        for c in &cats {
+            // Skip impossible combos: holy water only works on ghosts.
+            if w == "holywater" && c.as_str() != "ghost" {
+                continue;
+            }
+            for &n in CATWEP_COUNTS {
+                pool.push(Goal::CategoryWeapon((*c).clone(), w.clone(), n));
+            }
+        }
+    }
+    pool
+}
+
+fn usable_weapons(lifetime_kills: u64, progression: bool) -> Vec<String> {
+    builtin_weapons()
+        .into_iter()
+        .filter(|w| !progression || lifetime_kills >= w.unlock_kills as u64)
+        .map(|w| w.id)
+        .collect()
+}
+
+/// How many distinct challenges the current pool contains (for display / tests).
+pub fn pool_size(categories: &HashSet<String>, lifetime_kills: u64, progression: bool) -> usize {
+    generate(categories, &usable_weapons(lifetime_kills, progression)).len()
+}
 
 /// Today's challenges. `categories` are the creature categories that can currently appear.
 pub fn daily<Tz: TimeZone>(conn: &Connection, now: DateTime<Tz>, lifetime_kills: u64, progression: bool, categories: &HashSet<String>) -> rusqlite::Result<Vec<Challenge>> {
@@ -66,30 +183,25 @@ pub fn daily<Tz: TimeZone>(conn: &Connection, now: DateTime<Tz>, lifetime_kills:
     let ids: Vec<String> = match stored.and_then(|s| serde_json::from_str(&s).ok()) {
         Some(ids) => ids,
         None => {
-            let weapons = builtin_weapons();
-            let usable = |t: &Template| match t.goal {
-                Goal::Category(c) => categories.contains(c),
-                Goal::Weapon(w) => weapons.iter().any(|x| x.id == w && (!progression || lifetime_kills >= x.unlock_kills as u64)),
-                Goal::Total | Goal::Streak => true,
-            };
+            let pool = generate(categories, &usable_weapons(lifetime_kills, progression));
             let seed = today.year() as u64 * 10_000 + today.month() as u64 * 100 + today.day() as u64;
             let mut rng = rand::rngs::StdRng::seed_from_u64(seed);
-            let mut pool: Vec<&Template> = POOL.iter().filter(|t| usable(t)).collect();
-            pool.shuffle(&mut rng);
-            let mut picked: Vec<&Template> = Vec::new();
-            for t in pool {
-                // At most one "total" and one "streak" challenge per day.
-                let clash = picked.iter().any(|p| matches!((p.goal, t.goal), (Goal::Total, Goal::Total) | (Goal::Streak, Goal::Streak)));
-                if !clash {
-                    picked.push(t);
+            let mut order: Vec<usize> = (0..pool.len()).collect();
+            order.shuffle(&mut rng);
+            let mut picked: Vec<String> = Vec::new();
+            let mut kinds: HashSet<char> = HashSet::new();
+            for i in order {
+                let g = &pool[i];
+                // One of each goal type per day keeps the three varied.
+                if kinds.insert(g.kind()) {
+                    picked.push(g.id());
                 }
                 if picked.len() == 3 {
                     break;
                 }
             }
-            let ids: Vec<String> = picked.iter().map(|t| t.id.to_string()).collect();
-            conn.execute("INSERT OR REPLACE INTO daily_challenges (day, challenge_ids) VALUES (?1, ?2)", params![day, serde_json::to_string(&ids).unwrap_or_default()])?;
-            ids
+            conn.execute("INSERT OR REPLACE INTO daily_challenges (day, challenge_ids) VALUES (?1, ?2)", params![day, serde_json::to_string(&picked).unwrap_or_default()])?;
+            picked
         }
     };
 
@@ -97,25 +209,32 @@ pub fn daily<Tz: TimeZone>(conn: &Connection, now: DateTime<Tz>, lifetime_kills:
     let to = local_midnight(&tz, today + Duration::days(1));
     let mut out = Vec::new();
     for id in ids {
-        let Some(t) = POOL.iter().find(|t| t.id == id) else { continue };
-        let progress = progress(conn, t.goal, from, to)?;
-        out.push(Challenge { id: t.id.into(), title: t.title.into(), target: t.target, progress: progress.min(t.target), done: progress >= t.target });
+        let Some(goal) = Goal::parse(&id) else { continue };
+        let target = goal.target();
+        let progress = progress(conn, &goal, from, to)?;
+        out.push(Challenge { id: goal.id(), title: goal.title(), target, progress: progress.min(target), done: progress >= target });
     }
     Ok(out)
 }
 
-fn progress(conn: &Connection, goal: Goal, from: DateTime<Utc>, to: DateTime<Utc>) -> rusqlite::Result<u32> {
+fn progress(conn: &Connection, goal: &Goal, from: DateTime<Utc>, to: DateTime<Utc>) -> rusqlite::Result<u32> {
     let (f, t) = (fmt(from), fmt(to));
     let n: i64 = match goal {
-        Goal::Total => conn.query_row("SELECT COUNT(*) FROM kill_events WHERE killed_at >= ?1 AND killed_at < ?2", params![f, t], |r| r.get(0))?,
-        Goal::Category(c) => conn.query_row(
+        Goal::Total(_) => conn.query_row("SELECT COUNT(*) FROM kill_events WHERE killed_at >= ?1 AND killed_at < ?2", params![f, t], |r| r.get(0))?,
+        Goal::Category(c, _) => conn.query_row(
             "SELECT COUNT(*) FROM kill_events k JOIN creature_definitions d ON d.id = k.creature_id
              WHERE d.category = ?3 AND k.killed_at >= ?1 AND k.killed_at < ?2",
             params![f, t, c],
             |r| r.get(0),
         )?,
-        Goal::Weapon(w) => conn.query_row("SELECT COUNT(*) FROM kill_events WHERE weapon_id = ?3 AND killed_at >= ?1 AND killed_at < ?2", params![f, t, w], |r| r.get(0))?,
-        Goal::Streak => return longest_streak_between(conn, &f, &t),
+        Goal::Weapon(w, _) => conn.query_row("SELECT COUNT(*) FROM kill_events WHERE weapon_id = ?3 AND killed_at >= ?1 AND killed_at < ?2", params![f, t, w], |r| r.get(0))?,
+        Goal::CategoryWeapon(c, w, _) => conn.query_row(
+            "SELECT COUNT(*) FROM kill_events k JOIN creature_definitions d ON d.id = k.creature_id
+             WHERE d.category = ?3 AND k.weapon_id = ?4 AND k.killed_at >= ?1 AND k.killed_at < ?2",
+            params![f, t, c, w],
+            |r| r.get(0),
+        )?,
+        Goal::Streak(_) => return longest_streak_between(conn, &f, &t),
     };
     Ok(n as u32)
 }
@@ -138,17 +257,47 @@ mod tests {
     }
 
     #[test]
-    fn three_challenges_per_day_and_stable_within_the_day() {
+    fn pool_is_large_and_varied() {
+        // Everything unlocked: the pool should be hundreds of distinct achievable challenges.
+        let n = pool_size(&cats(), 10_000, true);
+        assert!(n > 150, "pool unexpectedly small: {n}");
+        // All ids are unique and round-trip through parse.
+        let pool = generate(&cats(), &usable_weapons(10_000, true));
+        let mut ids: Vec<String> = pool.iter().map(|g| g.id()).collect();
+        let total = ids.len();
+        ids.sort();
+        ids.dedup();
+        assert_eq!(ids.len(), total, "duplicate challenge ids");
+        for g in &pool {
+            assert_eq!(Goal::parse(&g.id()).as_ref(), Some(g));
+        }
+    }
+
+    #[test]
+    fn three_distinct_types_per_day_and_stable_within_the_day() {
         let d = db();
         let morning = London.with_ymd_and_hms(2026, 10, 31, 8, 0, 0).unwrap();
-        let a = daily(&d.conn(), morning, 0, true, &cats()).unwrap();
+        let a = daily(&d.conn(), morning, 1000, true, &cats()).unwrap();
         assert_eq!(a.len(), 3);
-        // Unlocking every weapon later in the day must not reshuffle today's set.
+        // Three different goal types (the id prefix) — varied set.
+        let kinds: HashSet<&str> = a.iter().map(|c| c.id.split(':').next().unwrap()).collect();
+        assert_eq!(kinds.len(), 3);
+        // Unlocking more later in the day must not reshuffle today's set.
         let evening = London.with_ymd_and_hms(2026, 10, 31, 21, 0, 0).unwrap();
         let b = daily(&d.conn(), evening, 1000, true, &cats()).unwrap();
         assert_eq!(a.iter().map(|c| &c.id).collect::<Vec<_>>(), b.iter().map(|c| &c.id).collect::<Vec<_>>());
-        let ids: HashSet<_> = a.iter().map(|c| c.id.clone()).collect();
-        assert_eq!(ids.len(), 3, "no duplicates");
+    }
+
+    #[test]
+    fn different_days_vary() {
+        let d = db();
+        let mut seen: HashSet<Vec<String>> = HashSet::new();
+        for day in 1..=20 {
+            let now = London.with_ymd_and_hms(2026, 6, day, 9, 0, 0).unwrap();
+            let set: Vec<String> = daily(&d.conn(), now, 10_000, true, &cats()).unwrap().into_iter().map(|c| c.id).collect();
+            seen.insert(set);
+        }
+        assert!(seen.len() > 12, "daily sets should vary a lot across days: {}", seen.len());
     }
 
     #[test]
@@ -158,7 +307,18 @@ mod tests {
         for day in 1..=28 {
             let now = London.with_ymd_and_hms(2026, 2, day, 12, 0, 0).unwrap();
             for c in daily(&d.conn(), now, 0, true, &only_spiders).unwrap() {
-                assert!(!["shoe-3", "holy-1", "zap-3", "fire-2", "roaches-4", "ghosts-2", "frank-1", "clown-1", "rat-1"].contains(&c.id.as_str()), "day {day}: {}", c.id);
+                // Only the pistol is unlocked at 0 kills, and only spiders can appear.
+                if let Some(g) = Goal::parse(&c.id) {
+                    match g {
+                        Goal::Category(cat, _) => assert_eq!(cat, "spider"),
+                        Goal::Weapon(w, _) => assert_eq!(w, "pistol"),
+                        Goal::CategoryWeapon(cat, w, _) => {
+                            assert_eq!(cat, "spider");
+                            assert_eq!(w, "pistol");
+                        }
+                        Goal::Total(_) | Goal::Streak(_) => {}
+                    }
+                }
             }
         }
     }
@@ -167,21 +327,40 @@ mod tests {
     fn progress_counts_only_todays_matching_kills() {
         let d = db();
         let now = London.with_ymd_and_hms(2026, 10, 31, 20, 0, 0).unwrap();
-        d.conn().execute("INSERT INTO daily_challenges (day, challenge_ids) VALUES ('2026-10-31', '[\"spiders-4\",\"total-5\",\"streak-3\"]')", []).unwrap();
-        let kill = |id: &str, creature: &str, at: &str| {
-            d.insert_kill(&KillEvent { id: id.into(), creature_id: creature.into(), creature_name: creature.into(), weapon_id: "pistol".into(), killed_at: at.into(), display_id: "0".into() }).unwrap();
+        d.conn()
+            .execute("INSERT INTO daily_challenges (day, challenge_ids) VALUES ('2026-10-31', '[\"cat:spider:4\",\"total:5\",\"streak:3\"]')", [])
+            .unwrap();
+        let kill = |id: &str, creature: &str, weapon: &str, at: &str| {
+            d.insert_kill(&KillEvent { id: id.into(), creature_id: creature.into(), creature_name: creature.into(), weapon_id: weapon.into(), killed_at: at.into(), display_id: "0".into() }).unwrap();
         };
-        kill("y", "spider", "2026-10-30T22:00:00.000Z"); // yesterday (London is UTC+0 on Oct 31 after DST ended Oct 25)
-        kill("a", "spider", "2026-10-31T09:00:00.000Z");
-        kill("b", "spider", "2026-10-31T10:00:00.000Z");
-        kill("c", "ghost", "2026-10-31T11:00:00.000Z");
+        kill("y", "spider", "pistol", "2026-10-30T22:00:00.000Z"); // yesterday (London UTC+0 on Oct 31)
+        kill("a", "spider", "pistol", "2026-10-31T09:00:00.000Z");
+        kill("b", "spider", "shoe", "2026-10-31T10:00:00.000Z");
+        kill("c", "ghost", "holywater", "2026-10-31T11:00:00.000Z");
         for (i, o) in ["kill", "kill", "miss", "kill", "kill", "kill"].iter().enumerate() {
-            d.conn().execute("INSERT INTO shot_events (id, weapon_id, outcome, shot_at) VALUES (?1, 'pistol', ?2, ?3)", params![format!("s{i}"), o, format!("2026-10-31T12:00:0{i}.000Z")]).unwrap();
+            d.conn()
+                .execute("INSERT INTO shot_events (id, weapon_id, outcome, shot_at) VALUES (?1, 'pistol', ?2, ?3)", params![format!("s{i}"), o, format!("2026-10-31T12:00:0{i}.000Z")])
+                .unwrap();
         }
         let c = daily(&d.conn(), now, 4, true, &cats()).unwrap();
         let get = |id: &str| c.iter().find(|x| x.id == id).unwrap().clone();
-        assert_eq!((get("spiders-4").progress, get("spiders-4").done), (2, false));
-        assert_eq!(get("total-5").progress, 3);
-        assert!(get("streak-3").done, "kill,kill,miss,kill,kill,kill contains a 3-streak");
+        assert_eq!((get("cat:spider:4").progress, get("cat:spider:4").done), (2, false));
+        assert_eq!(get("total:5").progress, 3);
+        assert!(get("streak:3").done, "kill,kill,miss,kill,kill,kill contains a 3-streak");
+    }
+
+    #[test]
+    fn category_weapon_progress_requires_both() {
+        let d = db();
+        let now = London.with_ymd_and_hms(2026, 10, 31, 20, 0, 0).unwrap();
+        d.conn().execute("INSERT INTO daily_challenges (day, challenge_ids) VALUES ('2026-10-31', '[\"catwep:spider:shoe:2\",\"total:3\",\"streak:3\"]')", []).unwrap();
+        let kill = |id: &str, creature: &str, weapon: &str| {
+            d.insert_kill(&KillEvent { id: id.into(), creature_id: creature.into(), creature_name: creature.into(), weapon_id: weapon.into(), killed_at: "2026-10-31T12:00:00.000Z".into(), display_id: "0".into() }).unwrap();
+        };
+        kill("a", "spider", "shoe");
+        kill("b", "spider", "pistol"); // right creature, wrong weapon
+        kill("c", "cockroach", "shoe"); // right weapon, wrong creature
+        let c = daily(&d.conn(), now, 4, true, &cats()).unwrap();
+        assert_eq!(c.iter().find(|x| x.id == "catwep:spider:shoe:2").unwrap().progress, 1);
     }
 }

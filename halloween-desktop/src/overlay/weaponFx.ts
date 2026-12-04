@@ -24,7 +24,7 @@ interface Stain {
 
 const BLOOD: [number, number, number] = [150, 12, 16];
 const DARK_BLOOD: [number, number, number] = [92, 6, 10];
-const STAIN_MS = 3500;
+const STAIN_MS = 7000;
 
 function dist(s: ShotEvent): number {
   return Math.hypot(s.toX - s.fromX, s.toY - s.fromY);
@@ -115,8 +115,8 @@ export class WeaponFx {
         const s = 60 + r() * 260;
         return { vx: Math.cos(a) * s, vy: Math.sin(a) * s - 90, life: 0.45 + r() * 0.6, size: 1.8 + r() * 3.4, rgb: r() > 0.5 ? BLOOD : DARK_BLOOD, gravity: 700, drag: 0.6 };
       });
-      if (shot.outcome === "kill" && !colourless && shot.category !== "ghost") this.stains.push({ x, y, start: now, seed: f.seed, size: 14 + r() * 10 });
-      if (this.stains.length > 20) this.stains.shift();
+      if (shot.outcome === "kill" && !colourless && shot.category !== "ghost") this.stains.push({ x, y, start: now, seed: f.seed, size: 34 + r() * 30 });
+      if (this.stains.length > 30) this.stains.shift();
     }
     void now;
   }
@@ -183,17 +183,29 @@ export class WeaponFx {
   private drawStain(ctx: CanvasRenderingContext2D, s: Stain, now: number): void {
     const k = (now - s.start) / STAIN_MS;
     const r = mulberry32(s.seed);
+    // The pool spreads fast at first, holds dark and wide, then fades over the last third.
+    const spread = Math.min(1, k * 5);
+    const grow = 0.55 + spread * 0.75 + k * 0.4;
+    const alpha = Math.max(0, 0.82 * (1 - Math.max(0, (k - 0.65) / 0.35)));
     ctx.save();
-    ctx.globalAlpha = Math.max(0, 0.75 * (1 - k * k));
+    ctx.globalAlpha = alpha;
     ctx.fillStyle = "#6e0a0e";
+    // Main pool, slightly oval so it reads as settled liquid.
     ctx.beginPath();
-    ctx.arc(s.x, s.y, s.size * Math.min(1, 0.4 + k * 6), 0, Math.PI * 2);
+    ctx.ellipse(s.x, s.y, s.size * grow, s.size * grow * 0.82, 0, 0, Math.PI * 2);
     ctx.fill();
-    for (let i = 0; i < 9; i++) {
+    // A darker centre for depth.
+    ctx.fillStyle = "#4e0608";
+    ctx.beginPath();
+    ctx.ellipse(s.x, s.y, s.size * grow * 0.55, s.size * grow * 0.45, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Satellite spatter and trailing droplets around the pool.
+    ctx.fillStyle = "#6e0a0e";
+    for (let i = 0; i < 16; i++) {
       const a = r() * Math.PI * 2;
-      const d = s.size * (0.8 + r() * 1.6);
+      const d = s.size * grow * (0.9 + r() * 1.5);
       ctx.beginPath();
-      ctx.arc(s.x + Math.cos(a) * d, s.y + Math.sin(a) * d, 2 + r() * 5, 0, Math.PI * 2);
+      ctx.arc(s.x + Math.cos(a) * d, s.y + Math.sin(a) * d, (2 + r() * 7) * (0.6 + spread * 0.6), 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();

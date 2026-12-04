@@ -3,7 +3,7 @@ import { SnapshotBuffer, type RenderCreature } from "./SnapshotBuffer";
 import { SpriteAnimator } from "./SpriteAnimator";
 import { EFFECT_DRAWERS, EFFECT_LAYER, shakeOffset } from "./effects";
 import type { LoadedSheet } from "./effects/util";
-import { loadImage, metaFromDefinition, resolveSpriteUrl } from "./sprites";
+import { loadImage, metaFromDefinition, PROP_URLS, resolveSpriteUrl } from "./sprites";
 import { WeaponFx } from "./weaponFx";
 
 /**
@@ -25,12 +25,22 @@ export class CanvasRenderer {
   height = 0;
   onEffectStart?: (e: ActiveEffect) => void;
 
+  private props = new Map<string, HTMLImageElement>();
+
   constructor(private canvas: HTMLCanvasElement, readonly displayId: number, private debug = false) {
     const ctx = canvas.getContext("2d", { alpha: true });
     if (!ctx) throw new Error("2D canvas is not available");
     this.ctx = ctx;
     this.resize();
+    // Small images; load them up front so prop-based effects are ready when they fire.
+    for (const [name, url] of PROP_URLS) {
+      loadImage(url)
+        .then((img) => this.props.set(name, img))
+        .catch(() => undefined);
+    }
   }
+
+  private propLookup = (name: string): HTMLImageElement | undefined => this.props.get(name);
 
   resize(): void {
     const dpr = window.devicePixelRatio || 1;
@@ -141,6 +151,7 @@ export class CanvasRenderer {
       fx: e.fx,
       fy: e.fy,
       sprites: this.sprites,
+      props: this.propLookup,
     });
   }
 

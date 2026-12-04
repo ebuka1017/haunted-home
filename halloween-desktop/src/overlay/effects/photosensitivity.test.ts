@@ -24,13 +24,21 @@ const EFFECTS: { id: string; durationMs: number; group: string }[] = [
   { id: "particles", durationMs: 14000, group: "environmental" },
   { id: "bats", durationMs: 6000, group: "environmental" },
   { id: "shadows", durationMs: 4200, group: "environmental" },
+  { id: "graveyard", durationMs: 11000, group: "environmental" },
+  { id: "writing", durationMs: 6500, group: "message" },
 ];
 
 const W = 480;
 const H = 270;
 const sprites = new Map<string, LoadedSheet>();
+const props = new Map<string, CanvasImageSource>();
 
 beforeAll(async () => {
+  // Baked scenery props, so prop-based effects are sampled with their real artwork.
+  const propDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "../../assets/props");
+  for (const file of fs.existsSync(propDir) ? fs.readdirSync(propDir) : []) {
+    if (file.endsWith(".png")) props.set(file.replace(/\.png$/, ""), (await loadImage(path.join(propDir, file))) as unknown as CanvasImageSource);
+  }
   const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), "../../assets/creatures");
   for (const id of ["spider", "ghost", "frankenstein", "clown", "rat", "cockroach"]) {
     const png = path.join(dir, `${id}.png`);
@@ -90,6 +98,12 @@ describe("photosensitivity: no effect flashes more than 3 times per second", () 
     const drawable = EFFECTS.filter((e) => EFFECT_DRAWERS[e.id]);
     // Only screen_shake has no draw function (it is a transform), so all others are covered.
     expect(drawable.length).toBe(EFFECTS.length - 1);
+    // Every registered renderer must be sampled here, so a new effect can't skip the test.
+    for (const id of Object.keys(EFFECT_DRAWERS)) expect(EFFECTS.some((e) => e.id === id), `${id} is not in the photosensitivity list`).toBe(true);
+  });
+
+  it("prop-based effects are drawn with their real artwork", () => {
+    expect(props.has("gravestone") && props.has("tree_dead_medium")).toBe(true);
   });
 
   for (const eff of EFFECTS) {
@@ -113,6 +127,7 @@ describe("photosensitivity: no effect flashes more than 3 times per second", () 
           fx: 0.5,
           fy: 0.45,
           sprites: (id) => sprites.get(id),
+          props: (name) => props.get(name),
         };
         draw(env);
         series.push(frameLuminance(ctx as unknown as SKRSContext2D));

@@ -154,6 +154,18 @@ pub fn fullscreen_app_active() -> bool {
     }
 }
 
+/// Whether the primary mouse button is held down right now. `None` where unknown.
+pub fn primary_button_down() -> Option<bool> {
+    #[cfg(windows)]
+    {
+        Some(windows::primary_button_down())
+    }
+    #[cfg(not(windows))]
+    {
+        None
+    }
+}
+
 /// Visible top-level windows, front to back. Empty where unsupported (macOS).
 pub fn visible_windows() -> Vec<WinRect> {
     #[cfg(windows)]

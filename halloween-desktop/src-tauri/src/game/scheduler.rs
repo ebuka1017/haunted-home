@@ -45,6 +45,12 @@ impl SpawnScheduler {
         self.next_at_ms = None;
     }
 
+    /// Bring the next appearance forward to within a few seconds (the dashboard's Start).
+    pub fn soon(&mut self) {
+        self.next_at_ms = None;
+        self.first_spawn_done = false;
+    }
+
     pub fn next_in_ms(&self, now_ms: f64) -> Option<f64> {
         self.next_at_ms.map(|n| (n - now_ms).max(0.0))
     }
@@ -190,6 +196,27 @@ mod tests {
         assert!(s.next_in_ms(0.0).is_some());
         s.reset();
         assert!(s.next_in_ms(0.0).is_none());
+    }
+
+    #[test]
+    fn soon_brings_the_next_spawn_within_seconds() {
+        let cfg = SpawnConfig::from_settings(&Settings::default());
+        let mut rng = StdRng::seed_from_u64(4);
+        let mut s = SpawnScheduler::new();
+        // Use up the quick first spawn so the scheduler is on its slow 20-90 s cadence.
+        let mut now = 0.0;
+        while s.update(now, &cfg, 0, &cands(), &mut rng).is_none() {
+            now += 100.0;
+        }
+        s.soon();
+        let start = now;
+        loop {
+            now += 100.0;
+            if s.update(now, &cfg, 0, &cands(), &mut rng).is_some() {
+                break;
+            }
+            assert!(now - start < 12_500.0, "Start should bring a creature within about 12 seconds");
+        }
     }
 
     #[test]

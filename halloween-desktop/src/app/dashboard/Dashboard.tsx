@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Pause, Play, Skull, Sparkles, Zap } from "lucide-react";
 import { Art } from "@/components/art";
+import { Keycaps } from "@/components/ShortcutRecorder";
 import { Button, Card, Notice, PageHeader, Segmented, Stat } from "@/components/ui";
 import { api, errorMessage } from "@/services/api";
 import { useApp } from "@/stores/app";
@@ -13,12 +14,14 @@ function statusLine(s: ReturnType<typeof useApp.getState>["status"]): { text: st
 }
 
 export default function Dashboard() {
-  const { status, settings, setPaused, patch, refreshStatus } = useApp();
+  const { status, settings, setPaused, patch, refreshStatus, setPage } = useApp();
   const [stats, setStats] = useState<StatsSummary | null>(null);
   const [recent, setRecent] = useState<KillEvent[]>([]);
   const [challenges, setChallenges] = useState<Challenge[]>([]);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const [starting, setStarting] = useState(false);
+  const [startNote, setStartNote] = useState<string | null>(null);
 
   const reload = () => {
     void api.getStats().then(setStats).catch(() => undefined);
@@ -46,12 +49,66 @@ export default function Dashboard() {
     }
   };
 
+  const start = async () => {
+    setStarting(true);
+    setStartNote(null);
+    try {
+      const r = await api.startHaunting();
+      if (!r.started) setStartNote(r.reason ?? "The haunting couldn't start.");
+    } catch (e) {
+      setStartNote(errorMessage(e));
+    } finally {
+      setStarting(false);
+      void refreshStatus();
+    }
+  };
+
   const line = statusLine(status);
   const intensity = settings?.intensity ?? "low";
+  const running = !!status && !status.paused && !!settings?.overlayEnabled;
+  const onScreen = status?.activeCreatureCount ?? 0;
 
   return (
     <>
       <PageHeader title="Dashboard" subtitle="Your haunting at a glance." art="candy-corn" />
+
+      <section aria-labelledby="start-title" className="relative mb-5 overflow-hidden rounded-2xl border border-pumpkin/40 bg-gradient-to-br from-pumpkin/15 via-panel to-panel p-5 shadow-panel">
+        <div className="flex flex-wrap items-center gap-5">
+          <Art name={running ? "ghost" : "pumpkin"} size={76} alt="" className="shrink-0 drop-shadow-[0_6px_16px_rgba(234,88,12,0.35)]" />
+          <div className="min-w-[16rem] flex-1">
+            <h2 id="start-title" className="font-display text-2xl font-bold text-bone">
+              {running ? "The haunting is on" : "Ready to haunt your desktop?"}
+            </h2>
+            <p className="mt-1 max-w-prose text-sm leading-relaxed text-neutral-300">
+              {running
+                ? `${onScreen} creature${onScreen === 1 ? "" : "s"} on screen. Minimize this window and get on with your day.`
+                : "Press Start and this window gets out of the way. Creatures will wander across your screen while you work."}{" "}
+              {settings?.targeting === "precise" ? "To kill one, point at it and press " : "To kill the nearest one, just press "}
+              <Keycaps spec={settings?.killShortcut ?? ""} size="sm" />.
+            </p>
+          </div>
+          <Button onClick={() => void start()} disabled={starting} className="px-5 py-2.5 text-base">
+            <Play className="h-5 w-5" fill="currentColor" />
+            {starting ? "Starting…" : running ? "Minimize & keep haunting" : "Start"}
+          </Button>
+        </div>
+        {startNote && (
+          <div className="mt-4">
+            <Notice tone="warn">{startNote}</Notice>
+          </div>
+        )}
+        {status && !status.shortcutRegistered && (
+          <div className="mt-4">
+            <Notice tone="warn">
+              Your kill shortcut isn't working — Windows or another app has claimed it. Pick a new one in{" "}
+              <button onClick={() => setPage("arsenal")} className="font-semibold text-ember underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember">
+                Arsenal
+              </button>
+              .
+            </Notice>
+          </div>
+        )}
+      </section>
 
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Killed today" value={stats?.today ?? "—"} />
@@ -65,7 +122,7 @@ export default function Dashboard() {
           <Notice tone={line.tone}>{line.text}</Notice>
           <div className="mt-4 flex flex-wrap items-center gap-2">
             {status?.paused ? (
-              <Button onClick={() => void setPaused(false)}>
+              <Button variant="ghost" onClick={() => void setPaused(false)}>
                 <Play className="h-4 w-4" /> Resume
               </Button>
             ) : (
@@ -79,7 +136,7 @@ export default function Dashboard() {
             {note && <span className="text-sm text-neutral-400">{note}</span>}
           </div>
           <div className="mt-4">
-            <div className="mb-1 text-xs uppercase tracking-wide text-neutral-500">Intensity</div>
+            <div className="mb-1.5 text-xs font-medium text-neutral-400">Intensity</div>
             <Segmented<Intensity>
               value={intensity}
               onChange={(v) => void patch({ intensity: v })}

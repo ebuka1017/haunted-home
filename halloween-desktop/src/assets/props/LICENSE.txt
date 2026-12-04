@@ -1,0 +1,8 @@
+The PNG images in this folder are rendered from "KayKit : Halloween Bits (1.0)"
+by Kay Lousberg (www.kaylousberg.com).
+
+License: Creative Commons Zero (CC0)
+http://creativecommons.org/publicdomain/zero/1.0/
+
+Credit is not required by the license; it is given here with thanks.
+Regenerate with `pnpm props` (set HALLOWEEN_BITS to the pack's Assets/gltf folder).

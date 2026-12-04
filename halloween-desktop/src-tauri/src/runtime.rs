@@ -75,6 +75,15 @@ impl RuntimeState {
 
     /// Why the overlay is dormant right now, phrased for the user. `None` means it is live.
     pub fn suspend_reason(&self) -> Option<&'static str> {
+        self.reason(true)
+    }
+
+    /// Like `suspend_reason`, but ignores a missing overlay window (it is being created).
+    pub fn start_blocker(&self) -> Option<&'static str> {
+        self.reason(false)
+    }
+
+    fn reason(&self, include_overlay: bool) -> Option<&'static str> {
         if !self.settings.accepted_intrusive {
             Some("The overlay is turned off until you accept the welcome screen.")
         } else if !self.settings.overlay_enabled {
@@ -87,7 +96,7 @@ impl RuntimeState {
             Some("Quiet hours are active.")
         } else if self.settings.hide_on_fullscreen && self.fullscreen_busy {
             Some("A fullscreen app is in the foreground, so the overlay is hidden. Turn off \"Hide during fullscreen apps\" in Desktop settings to override.")
-        } else if self.overlay_monitors.is_empty() {
+        } else if include_overlay && self.overlay_monitors.is_empty() {
             Some("The overlay window isn't running yet. Try Restart overlay in Desktop settings.")
         } else {
             None
@@ -343,7 +352,10 @@ impl Runtime {
         let (display_id, lx, ly) = platform::locate(&st.overlay_monitors, cursor.0, cursor.1)?;
         st.cooldowns.mark(&weapon, now);
 
-        let result = st.engine.shoot(display_id, lx, ly, &weapon);
+        let result = match st.settings.targeting {
+            TargetingMode::Precise => st.engine.shoot(display_id, lx, ly, &weapon),
+            TargetingMode::Auto => st.engine.shoot_auto(display_id, lx, ly, &weapon),
+        };
         if let Err(e) = self.db.record_shot(&weapon.id, result.outcome) {
             log::error!("could not record shot: {e}");
         }
@@ -479,13 +491,22 @@ impl Runtime {
                         last_poll = Instant::now();
                         let (locked, fullscreen) = (platform::is_session_locked(), platform::fullscreen_app_active());
                         let local = chrono::Local::now().time();
-                        let mut st = self.lock();
-                        let quiet = st.settings.quiet_hours_enabled && in_quiet_hours(&st.settings.quiet_start, &st.settings.quiet_end, local);
-                        if st.locked != locked || st.fullscreen_busy != fullscreen || st.quiet != quiet {
-                            st.locked = locked;
-                            st.fullscreen_busy = fullscreen;
-                            st.quiet = quiet;
-                            st.spawn.reset();
+                        let fullscreen_changed = {
+                            let mut st = self.lock();
+                            let quiet = st.settings.quiet_hours_enabled && in_quiet_hours(&st.settings.quiet_start, &st.settings.quiet_end, local);
+                            let fullscreen_changed = st.fullscreen_busy != fullscreen;
+                            if st.locked != locked || fullscreen_changed || st.quiet != quiet {
+                                st.locked = locked;
+                                st.fullscreen_busy = fullscreen;
+                                st.quiet = quiet;
+                                st.spawn.reset();
+                            }
+                            fullscreen_changed
+                        };
+                        // Hide or restore the pumpkin launcher right away when a fullscreen app
+                        // comes and goes, rather than at the next 3-second sync.
+                        if fullscreen_changed {
+                            crate::overlay::sync_in_background(&app);
                         }
                     }
                     let window_aware = {

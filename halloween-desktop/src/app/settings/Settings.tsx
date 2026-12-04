@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { AlertTriangle } from "lucide-react";
+import ShortcutRecorder from "@/components/ShortcutRecorder";
 import { Button, Card, Notice, PageHeader, Toggle } from "@/components/ui";
 import { api, errorMessage } from "@/services/api";
 import { useApp } from "@/stores/app";
@@ -99,12 +100,21 @@ export default function Settings() {
         </Card>
       </div>
 
-      <Card title="Panic key" className="mt-4">
-        <p className="text-sm text-neutral-400">
-          A global shortcut that instantly pauses and hides everything (press again to resume). Currently{" "}
-          <kbd className="rounded bg-neutral-800 px-1.5 py-0.5 text-xs text-bone">{(settings.panicShortcut || "disabled").replace("CommandOrControl", "Ctrl")}</kbd>.
-          {status && settings.panicShortcut && !status.panicRegistered && <span className="text-amber-300"> Windows refused this combination.</span>}
-        </p>
+      <Card title="Shortcuts" className="mt-4">
+        <div className="grid gap-5 md:grid-cols-2">
+          <div>
+            <div className="mb-1 text-sm font-medium text-neutral-100">Kill monsters</div>
+            <p className="mb-3 text-xs text-neutral-400">Fires your weapon at the creature under the mouse.</p>
+            <ShortcutRecorder value={settings.killShortcut} onSave={async (spec) => void (await api.updateSettings({ killShortcut: spec }))} />
+            {status && !status.shortcutRegistered && <p className="mt-2 text-xs text-amber-300">Windows didn't accept this shortcut. Pick a different one.</p>}
+          </div>
+          <div>
+            <div className="mb-1 text-sm font-medium text-neutral-100">Panic key</div>
+            <p className="mb-3 text-xs text-neutral-400">Instantly pauses and hides everything. Press again to resume.</p>
+            <ShortcutRecorder value={settings.panicShortcut} allowOff onSave={async (spec) => void (await api.updateSettings({ panicShortcut: spec }))} />
+            {status && settings.panicShortcut && !status.panicRegistered && <p className="mt-2 text-xs text-amber-300">Windows didn't accept this shortcut. Pick a different one.</p>}
+          </div>
+        </div>
       </Card>
 
       <Card title="Consent" className="mt-4">
@@ -141,7 +151,7 @@ function Field({ label, value, onCommit }: { label: string; value: number; onCom
   const [v, setV] = useState(String(value));
   return (
     <label className="block">
-      <span className="mb-1 block text-xs uppercase tracking-wide text-neutral-500">{label}</span>
+      <span className="mb-1 block text-xs font-medium text-neutral-400">{label}</span>
       <input
         type="number"
         value={v}

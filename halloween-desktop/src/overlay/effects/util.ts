@@ -33,6 +33,9 @@ export interface LoadedSheet {
 
 export type SpriteLookup = (definitionId: string) => LoadedSheet | undefined;
 
+/** Baked scenery props (src/assets/props/<name>.png), e.g. "gravestone". */
+export type PropLookup = (name: string) => CanvasImageSource | undefined;
+
 export interface EffectEnv {
   ctx: CanvasRenderingContext2D;
   w: number;
@@ -46,6 +49,7 @@ export interface EffectEnv {
   fx: number;
   fy: number;
   sprites: SpriteLookup;
+  props: PropLookup;
 }
 
 export type EffectDraw = (env: EffectEnv) => void;

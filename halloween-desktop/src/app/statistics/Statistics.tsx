@@ -79,7 +79,7 @@ export default function Statistics() {
 function Row({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <dt className="text-xs uppercase tracking-wide text-neutral-500">{label}</dt>
+      <dt className="text-xs font-medium text-neutral-400">{label}</dt>
       <dd className="mt-0.5 text-neutral-100">{value}</dd>
     </div>
   );

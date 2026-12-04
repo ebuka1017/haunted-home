@@ -1,61 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Crosshair, Droplets, Flame, Footprints, Lock, Zap } from "lucide-react";
-import { Button, Card, Notice, PageHeader } from "@/components/ui";
-import { api, errorMessage } from "@/services/api";
+import KillMethodPicker from "@/components/KillMethodPicker";
+import { Button, Card, Notice, PageHeader, Segmented } from "@/components/ui";
+import { api } from "@/services/api";
 import { useApp } from "@/stores/app";
 import type { WeaponDef } from "@/types";
 
 const ICONS: Record<string, typeof Zap> = { crosshair: Crosshair, footprints: Footprints, zap: Zap, flame: Flame, droplets: Droplets };
 
-/** Capture a key combo into Tauri's accelerator spelling. */
-function comboFromEvent(e: React.KeyboardEvent): string | null {
-  const mods: string[] = [];
-  if (e.ctrlKey) mods.push("Control");
-  if (e.altKey) mods.push("Alt");
-  if (e.shiftKey) mods.push("Shift");
-  if (e.metaKey) mods.push("Super");
-  const k = e.key;
-  if (["Control", "Alt", "Shift", "Meta", "OS"].includes(k)) return null;
-  let key = k.length === 1 ? k.toUpperCase() : k;
-  if (/^[a-z]$/i.test(k)) key = `Key${k.toUpperCase()}`;
-  else if (/^[0-9]$/.test(k)) key = `Digit${k}`;
-  else if (k === "ArrowUp" || k === "ArrowDown" || k === "ArrowLeft" || k === "ArrowRight") key = k;
-  if (mods.length === 0) return null;
-  return [...mods, key].join("+");
-}
-
-function ShortcutInput({ value, onCommit }: { value: string; onCommit: (v: string) => void }) {
-  const [capturing, setCapturing] = useState(false);
-  const ref = useRef<HTMLButtonElement>(null);
-  const pretty = value.replace("CommandOrControl", "Ctrl").replace(/\+/g, " + ");
-  return (
-    <button
-      ref={ref}
-      onClick={() => setCapturing(true)}
-      onBlur={() => setCapturing(false)}
-      onKeyDown={(e) => {
-        if (!capturing) return;
-        e.preventDefault();
-        if (e.key === "Escape") {
-          setCapturing(false);
-          return;
-        }
-        const combo = comboFromEvent(e);
-        if (combo) {
-          onCommit(combo);
-          setCapturing(false);
-          ref.current?.blur();
-        }
-      }}
-      className={`rounded-lg border px-3 py-1.5 text-sm ${capturing ? "border-pumpkin text-pumpkin" : "border-neutral-700 text-neutral-200 hover:bg-neutral-800"}`}
-    >
-      {capturing ? "Press a combination…" : pretty}
-    </button>
-  );
-}
-
 export default function Arsenal() {
-  const { settings, status, patch } = useApp();
+  const { settings, status, patch, refreshStatus } = useApp();
   const [weapons, setWeapons] = useState<WeaponDef[]>([]);
   const [note, setNote] = useState<string | null>(null);
   const lifetime = status?.lifetimeKills ?? 0;
@@ -68,31 +22,45 @@ export default function Arsenal() {
     if (!ok) setNote("Could not switch weapon.");
   };
 
-  const setShortcut = async (killShortcut: string) => {
-    setNote(null);
-    try {
-      await api.updateSettings({ killShortcut });
-    } catch (e) {
-      setNote(errorMessage(e));
-    }
+  const saveShortcut = async (killShortcut: string) => {
+    await api.updateSettings({ killShortcut });
+    await refreshStatus();
   };
 
   return (
     <>
-      <PageHeader title="Arsenal" subtitle="Pick your weapon and set the kill shortcut." art="skull" />
+      <PageHeader title="Arsenal" subtitle="Choose how you kill monsters and what you kill them with." art="skull" />
       {note && (
         <div className="mb-4">
           <Notice tone="warn">{note}</Notice>
         </div>
       )}
 
-      <Card title="Kill shortcut" className="mb-4">
-        <div className="flex flex-wrap items-center gap-4">
-          <ShortcutInput value={settings?.killShortcut ?? "CommandOrControl+Shift+K"} onCommit={setShortcut} />
-          <p className="text-sm text-neutral-500">
-            Aim with your mouse, then press this from any app. {status && !status.shortcutRegistered && <span className="text-amber-300">Windows refused this combination — pick another.</span>}
+      <Card title="How do you want to kill monsters?" className="mb-4">
+        <div className="mb-4">
+          <div className="mb-1.5 text-sm font-medium text-neutral-100">Aiming</div>
+          <Segmented<"auto" | "precise">
+            value={settings?.targeting ?? "auto"}
+            onChange={(v) => void patch({ targeting: v })}
+            options={[
+              { value: "auto", label: "Auto-aim" },
+              { value: "precise", label: "Precise" },
+            ]}
+          />
+          <p className="mt-1.5 text-xs text-neutral-400">
+            {(settings?.targeting ?? "auto") === "auto"
+              ? "Just press the shortcut — your shot finds the nearest creature. No careful aiming."
+              : "Point the mouse right at a creature, then press the shortcut."}
           </p>
         </div>
+        <div className="mb-1.5 text-sm font-medium text-neutral-100">Shortcut</div>
+        <p className="mb-3 text-xs text-neutral-400">Works from any app, even when the dashboard is hidden.</p>
+        <KillMethodPicker value={settings?.killShortcut ?? "CommandOrControl+Shift+KeyK"} onSave={saveShortcut} />
+        {status && !status.shortcutRegistered && (
+          <div className="mt-3">
+            <Notice tone="warn">Windows didn't accept this shortcut, probably because another app already uses it. Pick a different one.</Notice>
+          </div>
+        )}
       </Card>
 
       <div className="grid gap-3 md:grid-cols-2">

@@ -1,0 +1,23 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Type-check frontend on save",
+      "description": "Runs the TypeScript compiler (no emit) when a dashboard/overlay source file is saved, so type errors surface immediately.",
+      "trigger": "PostFileSave",
+      "matcher": "halloween-desktop[\\\\/]src[\\\\/].*\\.(ts|tsx)$",
+      "action": { "type": "command", "command": "pnpm -C halloween-desktop exec tsc --noEmit" },
+      "timeout": 180,
+      "enabled": true
+    },
+    {
+      "name": "Check Rust on save",
+      "description": "Runs cargo check when a backend source file is saved, through scripts/cargo.mjs, which fixes PATH so Git Bash's GNU link and a missing ~/.cargo/bin don't break the build.",
+      "trigger": "PostFileSave",
+      "matcher": "halloween-desktop[\\\\/]src-tauri[\\\\/].*\\.rs$",
+      "action": { "type": "command", "command": "node halloween-desktop/scripts/cargo.mjs check --quiet" },
+      "timeout": 600,
+      "enabled": true
+    }
+  ]
+}

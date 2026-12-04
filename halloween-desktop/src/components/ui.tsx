@@ -6,7 +6,7 @@ export function Card({ title, children, className = "", action }: { title?: stri
     <section className={`rounded-xl border border-line bg-panel p-4 shadow-panel ${className}`}>
       {(title || action) && (
         <header className="mb-3 flex items-center justify-between">
-          {title && <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-400">{title}</h3>}
+          {title && <h3 className="text-sm font-semibold text-neutral-200">{title}</h3>}
           {action}
         </header>
       )}
@@ -82,7 +82,7 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
 export function Stat({ label, value, sub }: { label: string; value: ReactNode; sub?: string }) {
   return (
     <div className="rounded-lg border border-line bg-panel2/40 p-3">
-      <div className="text-xs uppercase tracking-wider text-neutral-400">{label}</div>
+      <div className="text-xs font-medium text-neutral-400">{label}</div>
       <div className="mt-1 text-2xl font-semibold tabular-nums text-bone">{value}</div>
       {sub && <div className="mt-0.5 text-xs text-neutral-400">{sub}</div>}
     </div>

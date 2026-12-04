@@ -45,6 +45,9 @@ pub fn builtin_effects() -> Vec<EffectDefinition> {
         fx("particles", "Floating particles", "environmental", 25, 60.0, 14000, 0.0, 0.0, false),
         fx("bats", "Bats crossing the screen", "environmental", 14, 90.0, 6000, 0.0, 0.0, false),
         fx("shadows", "Brief shadows", "environmental", 14, 90.0, 4200, 0.0, 0.0, false),
+        fx("graveyard", "A graveyard rises", "environmental", 12, 150.0, 11000, 0.0, 0.0, false),
+        // Messages: threatening words scrawled on the screen. Pure fade, no flashing.
+        fx("writing", "Threatening message", "message", 14, 100.0, 6500, 0.0, 0.0, false),
     ]
 }
 

@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Art, type ArtName } from "@/components/art";
+import KillMethodPicker from "@/components/KillMethodPicker";
 import { Button } from "@/components/ui";
+import { api } from "@/services/api";
 import { useApp } from "@/stores/app";
 
 /**
@@ -11,7 +13,7 @@ import { useApp } from "@/stores/app";
  */
 export default function Consent() {
   const { settings, setConsent } = useApp();
-  const shortcut = (settings?.killShortcut ?? "Ctrl+Shift+K").replace("CommandOrControl", "Ctrl");
+  const killShortcut = settings?.killShortcut ?? "CommandOrControl+Shift+KeyK";
 
   const screens: { art: ArtName; title: string; body: JSX.Element }[] = [
     {
@@ -40,16 +42,14 @@ export default function Consent() {
     },
     {
       art: "skull",
-      title: "One global shortcut",
+      title: "How do you want to kill monsters?",
       body: (
         <>
-          <p>
-            A single shortcut — <kbd className="rounded bg-neutral-800 px-1.5 py-0.5 text-sm text-bone">{shortcut}</kbd> — works from any app.
-          </p>
-          <ul className="mt-3 space-y-2">
-            <Point>It does one thing: fire your weapon at the creature under the mouse cursor.</Point>
-            <Point>The app never records or reads your keystrokes. You can change or disable it in Settings.</Point>
-          </ul>
+          <p>Point at a creature with your mouse, then press your shortcut. It works from any app, and the app never reads anything else you type.</p>
+          <div className="mt-4">
+            <KillMethodPicker value={killShortcut} onSave={async (spec) => void (await api.updateSettings({ killShortcut: spec }))} />
+          </div>
+          <p className="mt-3 text-xs text-neutral-400">You can change this any time in Arsenal.</p>
         </>
       ),
     },
@@ -90,7 +90,7 @@ export default function Consent() {
   return (
     <div className="app-bg flex min-h-screen items-center justify-center p-6">
       <div className="flex min-h-[28rem] w-full max-w-xl flex-col rounded-2xl border border-line bg-panel p-8 shadow-panel">
-        <div className="mb-6 text-xs font-semibold uppercase tracking-widest text-ember">Halloween Desktop</div>
+        <div className="mb-6 text-sm font-semibold text-ember">Halloween Desktop</div>
 
         <div className="flex-1">
           {!isLast ? (

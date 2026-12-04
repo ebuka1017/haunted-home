@@ -11,6 +11,9 @@
     "sprites": "node scripts/generate-sprites.mjs",
     "wallpapers": "node scripts/generate-wallpapers.mjs",
     "art": "node scripts/generate-art.mjs",
+    "props": "node scripts/generate-props.mjs",
+    "cargo": "node scripts/cargo.mjs",
+    "app": "node scripts/tauri.mjs",
     "tauri": "tauri"
   },
   "dependencies": {

@@ -2,7 +2,7 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Capabilities for the dashboard and the per-monitor overlay windows.",
-  "windows": ["main", "overlay-*"],
+  "windows": ["main", "overlay-*", "launcher"],
   "permissions": [
     "core:default",
     "core:event:default",

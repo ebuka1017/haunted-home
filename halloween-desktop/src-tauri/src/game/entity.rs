@@ -82,6 +82,16 @@ pub enum Intensity {
     High,
 }
 
+/// How the kill shortcut chooses a target.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TargetingMode {
+    /// The cursor must be on the creature's hitbox.
+    Precise,
+    /// The shot finds the nearest creature your weapon can kill — no precise aiming needed.
+    Auto,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AnimationDef {
     pub frames: Vec<u32>,
@@ -302,6 +312,7 @@ pub struct Settings {
     pub paused: bool,
     pub overlay_enabled: bool,
     pub active_weapon_id: String,
+    pub targeting: TargetingMode,
     pub kill_shortcut: String,
     /// Toggles "pause and hide everything". Empty disables it.
     pub panic_shortcut: String,
@@ -332,6 +343,12 @@ pub struct Settings {
     pub quiet_end: String,
     /// Weapons and bonus creatures unlock with lifetime kills. Off unlocks everything.
     pub progression_enabled: bool,
+    /// The draggable pumpkin launcher in a screen corner that opens the dashboard.
+    pub corner_launcher: bool,
+    /// 0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right.
+    pub launcher_corner: u8,
+    /// Index into the left-to-right monitor list; -1 means the primary monitor.
+    pub launcher_monitor: i32,
     pub reskin_enabled: bool,
     pub reskin_wallpaper: bool,
     pub reskin_system_colors: bool,
@@ -347,6 +364,8 @@ impl Default for Settings {
             paused: false,
             overlay_enabled: true,
             active_weapon_id: "pistol".into(),
+            // Forgiving by default: hit the shortcut and the nearest creature takes the shot.
+            targeting: TargetingMode::Auto,
             kill_shortcut: "CommandOrControl+Shift+K".into(),
             panic_shortcut: "CommandOrControl+Alt+Shift+H".into(),
             audio: true,
@@ -371,6 +390,9 @@ impl Default for Settings {
             quiet_start: "22:00".into(),
             quiet_end: "07:00".into(),
             progression_enabled: true,
+            corner_launcher: true,
+            launcher_corner: 3,
+            launcher_monitor: -1,
             reskin_enabled: false,
             reskin_wallpaper: false,
             reskin_system_colors: false,
