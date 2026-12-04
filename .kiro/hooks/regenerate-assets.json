@@ -5,8 +5,8 @@
       "name": "Regenerate creature sprites",
       "description": "Re-runs the sprite generator when a sprite drawing script changes, so the bundled PNG sheets stay in sync with the code that draws them.",
       "trigger": "PostFileSave",
-      "matcher": "halloween-desktop[\\\\/]scripts[\\\\/]sprites[\\\\/].*\\.mjs$",
-      "action": { "type": "command", "command": "pnpm -C halloween-desktop sprites" },
+      "matcher": "(^|[\\\\/])scripts[\\\\/]sprites[\\\\/].*\\.mjs$",
+      "action": { "type": "command", "command": "pnpm sprites" },
       "timeout": 120,
       "enabled": true
     },
@@ -14,8 +14,8 @@
       "name": "Re-bake scenery props",
       "description": "Re-renders the KayKit Halloween Bits props (CC0 3D models) to PNGs when the prop renderer or bake script changes. Needs the pack on disk; set HALLOWEEN_BITS to its Assets/gltf folder if it isn't in Downloads.",
       "trigger": "PostFileSave",
-      "matcher": "halloween-desktop[\\\\/]scripts[\\\\/](props[\\\\/].*|generate-props)\\.mjs$",
-      "action": { "type": "command", "command": "pnpm -C halloween-desktop props" },
+      "matcher": "(^|[\\\\/])scripts[\\\\/](props[\\\\/].*|generate-props)\\.mjs$",
+      "action": { "type": "command", "command": "pnpm props" },
       "timeout": 180,
       "enabled": true
     },
@@ -23,8 +23,8 @@
       "name": "Regenerate UI illustrations",
       "description": "Re-runs the UI art generator when the art drawing script changes.",
       "trigger": "PostFileSave",
-      "matcher": "halloween-desktop[\\\\/]scripts[\\\\/]art[\\\\/].*\\.mjs$",
-      "action": { "type": "command", "command": "pnpm -C halloween-desktop art" },
+      "matcher": "(^|[\\\\/])scripts[\\\\/]art[\\\\/].*\\.mjs$",
+      "action": { "type": "command", "command": "pnpm art" },
       "timeout": 120,
       "enabled": true
     }

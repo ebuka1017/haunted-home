@@ -5,10 +5,10 @@
       "name": "Guard the photosensitivity rule",
       "description": "When an effect definition or an effect renderer changes, remind the agent of the hard 3-flash/second rule and to run the luminance test.",
       "trigger": "PostFileSave",
-      "matcher": "(src-tauri[\\\\/]src[\\\\/]game[\\\\/]effects\\.rs|halloween-desktop[\\\\/]src[\\\\/]overlay[\\\\/]effects[\\\\/])",
+      "matcher": "(src-tauri[\\\\/]src[\\\\/]game[\\\\/]effects\\.rs|(^|[\\\\/])src[\\\\/]overlay[\\\\/]effects[\\\\/])",
       "action": {
         "type": "agent",
-        "prompt": "An effect file was just changed. Enforce the project's non-negotiable photosensitivity rule: every effect's max_flash_rate must be <= 3 flashes/second, no exceptions, and the invert tint must never animate. Confirm the Rust effect validator still passes and run the luminance sampler test: `pnpm -C halloween-desktop exec vitest run src/overlay/effects/photosensitivity.test.ts`. If any effect exceeds the cap, fix it before continuing."
+        "prompt": "An effect file was just changed. Enforce the project's non-negotiable photosensitivity rule: every effect's max_flash_rate must be <= 3 flashes/second, no exceptions, and the invert tint must never animate. Confirm the Rust effect validator still passes and run the luminance sampler test: `pnpm exec vitest run src/overlay/effects/photosensitivity.test.ts`. If any effect exceeds the cap, fix it before continuing."
       },
       "enabled": true
     }

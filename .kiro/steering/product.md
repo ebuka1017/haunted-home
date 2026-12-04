@@ -11,7 +11,7 @@ across the screen, blood and jump scares fire at random, and the user hunts crea
 configurable global hotkey. Kills are recorded in a local database and shown as statistics,
 daily challenges and unlocks. Users can import their own sprite-sheet creatures.
 
-The project lives in `halloween-desktop/`. This workspace root is effectively that project.
+The game is the repo root.
 
 ## Who it's for
 

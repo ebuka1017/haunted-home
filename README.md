@@ -1,6 +1,6 @@
 # Halloween Desktop
 
-A Windows desktop app built with **Tauri 2 + React + TypeScript + Rust** that haunts your desktop. Creatures crawl, float and walk across your screen, blood and jump scares appear at random, and you kill creatures with a global shortcut (auto-aim or precise). Kills are saved locally as statistics, daily challenges and unlocks, and you can import your own sprite-sheet creatures. macOS support is planned (see `../.kiro/specs/macos-support/`).
+A Windows desktop app built with **Tauri 2 + React + TypeScript + Rust** that haunts your desktop. Creatures crawl, float and walk across your screen, blood and jump scares appear at random, and you kill creatures with a global shortcut (auto-aim or precise). Kills are saved locally as statistics, daily challenges and unlocks, and you can import your own sprite-sheet creatures. macOS support is planned (see `.kiro/specs/macos-support/`).
 
 ## Getting started
 
@@ -19,7 +19,7 @@ WebView2 comes with Windows 11. On Windows 10, if the check in step 2 reports We
 
 ### 2. Build and run
 
-From the `halloween-desktop` folder:
+From the repo root:
 
 ```bash
 pnpm install                  # first time only
@@ -90,6 +90,8 @@ src-tauri/
   src/game/{engine,entity,scheduler,collision,weapons,statistics}.rs
   src/platform/{windows,macos}.rs
   capabilities/ migrations/ tauri.conf.json
+.kiro/                # Kiro specs, steering, hooks and skills
+agent-skills/         # the same skills for other AI coding tools (not used by the app)
 ```
 
 ## Non-negotiable rules

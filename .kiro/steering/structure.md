@@ -4,17 +4,21 @@ inclusion: always
 
 # Project structure
 
-Everything is under `halloween-desktop/`.
+The game is the repo root. `agent-skills/` holds copies of the `.kiro/skills` skills for other
+AI coding tools. It is not part of the app; leave it alone.
 
 ## Top level
 
 ```
-halloween-desktop/
+./
 ├── src/                     # React frontend (dashboard + overlay)
 ├── src-tauri/               # Rust backend
 ├── scripts/                 # dev-only asset generators (@napi-rs/canvas)
+├── .kiro/                   # Kiro specs, steering, hooks and skills
+├── agent-skills/            # the same skills for other AI coding tools (not used by the app)
 ├── package.json  vite.config.ts  tailwind.config.js  vitest.config.ts
-└── pnpm-workspace.yaml      # allowBuilds: esbuild
+├── pnpm-workspace.yaml      # allowBuilds: esbuild
+└── README.md  LICENSE
 ```
 
 ## Frontend (`src/`)

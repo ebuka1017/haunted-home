@@ -4,7 +4,7 @@ inclusion: always
 
 # Tech stack & conventions
 
-All commands run from `halloween-desktop/`.
+All commands run from the repo root.
 
 ## Stack
 
